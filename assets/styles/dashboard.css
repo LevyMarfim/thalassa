@@ -556,6 +556,8 @@ span.dash-nav__item { cursor: default; }
     border: 1px solid transparent;
     font-weight: 600;
     font-size: 0.95rem;
+    /* Anchors styled as buttons shouldn't keep the native link underline. */
+    text-decoration: none;
     cursor: pointer;
     transition: background .15s ease, transform .05s ease;
 }
