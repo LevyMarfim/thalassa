@@ -1,6 +1,10 @@
 {# Shared range selector for the monthly bar and cash-flow bar charts. Both
-   carry the full filtered history; the browser only slices the visible window. #}
-{% set available_months = chart.labels|length %}
+   carry the full filtered history; the browser only slices the visible window.
+   Pass controller: 'chart-period' when the buttons sit in a card heading with
+   no transaction-chart controller of their own; they then broadcast the chosen
+   period to every chart on the page. #}
+{% set controller = controller|default('transaction-chart') %}
+{% set available_months = availableMonths is defined ? availableMonths : chart.labels|length %}
 {% set default_is_all = chart.defaultRange == 0 %}
 <span class="chart-range" role="group" aria-label="Time range">
     {% for range in [
@@ -17,16 +21,16 @@
         {% if available_months >= range.months or range.months == chart.defaultRange %}
             <button type="button"
                     class="chart-range__button"
-                    data-action="transaction-chart#showRange"
-                    data-transaction-chart-target="rangeButton"
-                    data-transaction-chart-range-param="{{ range.months }}"
+                    data-action="{{ controller }}#showRange"
+                    data-{{ controller }}-target="rangeButton"
+                    data-{{ controller }}-range-param="{{ range.months }}"
                     aria-pressed="{{ not default_is_all and range.months == chart.defaultRange ? 'true' : 'false' }}">{{ range.label }}</button>
         {% endif %}
     {% endfor %}
     <button type="button"
             class="chart-range__button"
-            data-action="transaction-chart#showRange"
-            data-transaction-chart-target="rangeButton"
-            data-transaction-chart-range-param="0"
+            data-action="{{ controller }}#showRange"
+            data-{{ controller }}-target="rangeButton"
+            data-{{ controller }}-range-param="0"
             aria-pressed="{{ default_is_all ? 'true' : 'false' }}">All</button>
 </span>

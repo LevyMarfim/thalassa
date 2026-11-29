@@ -401,8 +401,12 @@ final class TransactionControllerTest extends WebTestCase
         $unfiltered = $client->request('GET', '/transactions');
         self::assertCount(2, $unfiltered->filter('[data-transaction-chart-kind-value="monthly"]'));
         self::assertCount(2, $unfiltered->filter('[data-transaction-chart-kind-value="cashflow"]'));
+        self::assertCount(2, $unfiltered->filter('[data-transaction-chart-kind-value="yearly"]'));
+        self::assertCount(2, $unfiltered->filter('[data-transaction-chart-kind-value="yearlyCashflow"]'));
         self::assertSame(100.0, (float) array_sum($this->chartData($unfiltered, 'cashflow', 'BRL')['net']));
         self::assertSame(50.0, (float) array_sum($this->chartData($unfiltered, 'cashflow', 'USD')['net']));
+        self::assertSame(100.0, (float) array_sum($this->chartData($unfiltered, 'yearly', 'BRL')['net']));
+        self::assertSame(50.0, (float) array_sum($this->chartData($unfiltered, 'yearlyCashflow', 'USD')['net']));
         self::assertSame(100.0, (float) array_sum($this->chartData($unfiltered, 'types', 'BRL')['values']));
         self::assertSame(50.0, (float) array_sum($this->chartData($unfiltered, 'types', 'USD')['values']));
 
@@ -413,12 +417,19 @@ final class TransactionControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertCount(1, $filtered->filter('[data-transaction-chart-kind-value="monthly"]'));
         self::assertCount(1, $filtered->filter('[data-transaction-chart-kind-value="cashflow"]'));
+        self::assertCount(1, $filtered->filter('[data-transaction-chart-kind-value="yearly"]'));
+        self::assertCount(1, $filtered->filter('[data-transaction-chart-kind-value="yearlyCashflow"]'));
         $monthly = $this->chartData($filtered, 'monthly', 'BRL');
         self::assertSame(100.0, (float) array_sum($monthly['credits']));
         self::assertSame(0.0, (float) array_sum($monthly['debits']));
 
         $cashFlow = $this->chartData($filtered, 'cashflow', 'BRL');
         self::assertSame(100.0, (float) array_sum($cashFlow['net']));
+
+        $yearly = $this->chartData($filtered, 'yearly', 'BRL');
+        self::assertSame(100.0, (float) array_sum($yearly['credits']));
+        self::assertSame(0.0, (float) array_sum($yearly['debits']));
+        self::assertSame(100.0, (float) array_sum($this->chartData($filtered, 'yearlyCashflow', 'BRL')['net']));
 
         $types = $this->chartData($filtered, 'types', 'BRL');
         self::assertSame(100.0, (float) array_sum($types['values']));
@@ -461,6 +472,91 @@ final class TransactionControllerTest extends WebTestCase
             self::assertGreaterThan(0, $panels->count());
             self::assertGreaterThan(0, $panels->first()->filter('.chart-range__button')->count());
         }
+
+        // The yearly figures follow those buttons; they must not duplicate them.
+        foreach (['yearly', 'yearlyCashflow'] as $kind) {
+            $panels = $crawler->filter(sprintf('[data-transaction-chart-kind-value="%s"]', $kind));
+            self::assertGreaterThan(0, $panels->count());
+            self::assertCount(0, $panels->first()->filter('.chart-range'));
+        }
+    }
+
+    public function testYearlyChartsAggregateByYearAndFollowTheDateFilter(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+        $this->seedTransactionData();
+
+        $currentYear = (int) (new \DateTimeImmutable('now', new \DateTimeZone('America/Sao_Paulo')))
+            ->format('Y');
+        $previousYear = $currentYear - 1;
+        $this->createTransaction(
+            $this->uniqueDescription('YEAR-OLD-CREDIT'),
+            100.00,
+            null,
+            OperationEnum::CREDIT,
+            sprintf('%d-03-10', $previousYear)
+        );
+        $this->createTransaction(
+            $this->uniqueDescription('YEAR-OLD-DEBIT'),
+            30.00,
+            null,
+            OperationEnum::DEBIT,
+            sprintf('%d-11-12', $previousYear)
+        );
+        $this->createTransaction(
+            $this->uniqueDescription('YEAR-NEW-CREDIT'),
+            200.00,
+            null,
+            OperationEnum::CREDIT,
+            sprintf('%d-01-10', $currentYear)
+        );
+
+        $crawler = $client->request('GET', '/transactions');
+
+        self::assertResponseIsSuccessful();
+
+        foreach ([
+            ['tx-monthly-heading', 'monthly', 'yearly'],
+            ['tx-cashflow-heading', 'cashflow', 'yearlyCashflow'],
+        ] as [$heading, $monthlyKind, $yearlyKind]) {
+            $pairs = $crawler->filter(sprintf('section[aria-labelledby="%s"] .chart-pair', $heading));
+            self::assertCount(1, $pairs);
+            $items = $pairs->filter('.chart-pair__item');
+            self::assertCount(2, $items);
+            self::assertCount(1, $items->eq(0)->filter(sprintf('[data-transaction-chart-kind-value="%s"]', $monthlyKind)));
+            self::assertCount(1, $items->eq(1)->filter(sprintf('[data-transaction-chart-kind-value="%s"]', $yearlyKind)));
+        }
+
+        $expectedLabels = [(string) $previousYear, (string) $currentYear];
+
+        $yearly = $this->chartData($crawler, 'yearly', 'BRL');
+        self::assertSame($expectedLabels, $yearly['labels']);
+        self::assertSame([100.0, 200.0], array_map('floatval', $yearly['credits']));
+        self::assertSame([30.0, 0.0], array_map('floatval', $yearly['debits']));
+        self::assertSame([70.0, 200.0], array_map('floatval', $yearly['net']));
+
+        $cashFlow = $this->chartData($crawler, 'yearlyCashflow', 'BRL');
+        self::assertSame($expectedLabels, $cashFlow['labels']);
+        self::assertSame([70.0, 200.0], array_map('floatval', $cashFlow['net']));
+
+        // A filter that keeps only last year must remove this year's bar, not
+        // merely zero it out.
+        $form = $crawler->filter('form[name="transaction_filter"]')->form([
+            'transaction_filter[movementFrom]' => sprintf('01/01/%d', $previousYear),
+            'transaction_filter[movementTo]' => sprintf('31/12/%d', $previousYear),
+        ]);
+        $filtered = $client->submit($form);
+
+        self::assertResponseIsSuccessful();
+        $filteredYearly = $this->chartData($filtered, 'yearly', 'BRL');
+        self::assertSame([(string) $previousYear], $filteredYearly['labels']);
+        self::assertSame([100.0], array_map('floatval', $filteredYearly['credits']));
+        self::assertSame([30.0], array_map('floatval', $filteredYearly['debits']));
+        self::assertSame(
+            [70.0],
+            array_map('floatval', $this->chartData($filtered, 'yearlyCashflow', 'BRL')['net'])
+        );
     }
 
     public function testMonthlyChartWindowFollowsTheMovementDateFilter(): void

@@ -1,17 +1,24 @@
 {# One currency's monthly credits/debits as a compact grouped-bar chart.
    The server sends the full filtered history; this figure renders the same
    3M/6M/1Y/2Y/3Y/5Y/All selector as the dashboard balance chart and the Stimulus
-   controller slices the data client-side. #}
+   controller slices the data client-side. On the dashboard the caption and
+   range buttons are lifted into the card heading by the caller. #}
 {% set available_months = chart.labels|length %}
 {% set default_is_all = chart.defaultRange == 0 %}
+{% set show_caption = showCaption is defined ? showCaption : true %}
+{% set show_ranges = showRangeButtons is defined ? showRangeButtons : true %}
 <figure class="chart-panel chart-panel--compact"
         data-controller="transaction-chart"
         data-transaction-chart-kind-value="monthly"
         data-transaction-chart-data-value="{{ chart|json_encode|e('html_attr') }}">
-    <figcaption>
-        <span>{{ chart.title }} · monthly movement</span>
-        {{ include('components/_chart_range_buttons.html.twig', {chart: chart}) }}
-    </figcaption>
+    {% if show_caption %}
+        <figcaption>
+            <span>{{ chart.title }} · monthly movement</span>
+            {% if show_ranges %}
+                {{ include('components/_chart_range_buttons.html.twig', {chart: chart}) }}
+            {% endif %}
+        </figcaption>
+    {% endif %}
 
     <div class="chart-canvas-wrap chart-canvas-wrap--compact">
         <canvas data-transaction-chart-target="canvas"

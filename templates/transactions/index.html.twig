@@ -45,7 +45,7 @@
             {% endif %}
 
             <section class="card card--compact tx-span-8" aria-labelledby="tx-monthly-heading">
-                <h2 id="tx-monthly-heading" class="sr-only">Monthly movement</h2>
+                <h2 id="tx-monthly-heading" class="sr-only">Monthly and yearly movement</h2>
                 {% if monthlyCharts is empty %}
                     <div class="empty-state">
                         {% if filter.isActive %}
@@ -57,9 +57,16 @@
                         {% endif %}
                     </div>
                 {% else %}
-                    <div class="chart-panels chart-panels--compact">
+                    <div class="chart-pairs">
                         {% for chart in monthlyCharts %}
-                            {{ include('components/_transaction_monthly_chart.html.twig', {chart: chart}) }}
+                            <div class="chart-pair">
+                                <div class="chart-pair__item">
+                                    {{ include('components/_transaction_monthly_chart.html.twig', {chart: chart}) }}
+                                </div>
+                                <div class="chart-pair__item">
+                                    {{ include('components/_transaction_yearly_chart.html.twig', {chart: yearlyCharts[loop.index0]}) }}
+                                </div>
+                            </div>
                         {% endfor %}
                     </div>
                 {% endif %}
@@ -85,7 +92,7 @@
             </section>
 
             <section class="card card--compact tx-span-12" aria-labelledby="tx-cashflow-heading">
-                <h2 id="tx-cashflow-heading" class="sr-only">Monthly cash flow</h2>
+                <h2 id="tx-cashflow-heading" class="sr-only">Monthly and yearly cash flow</h2>
                 {% if monthlyCharts is empty %}
                     <div class="empty-state">
                         {% if filter.isActive %}
@@ -97,9 +104,16 @@
                         {% endif %}
                     </div>
                 {% else %}
-                    <div class="chart-panels chart-panels--compact">
+                    <div class="chart-pairs">
                         {% for chart in monthlyCharts %}
-                            {{ include('components/_transaction_cashflow_chart.html.twig', {chart: chart}) }}
+                            <div class="chart-pair">
+                                <div class="chart-pair__item">
+                                    {{ include('components/_transaction_cashflow_chart.html.twig', {chart: chart}) }}
+                                </div>
+                                <div class="chart-pair__item">
+                                    {{ include('components/_transaction_yearly_cashflow_chart.html.twig', {chart: yearlyCharts[loop.index0]}) }}
+                                </div>
+                            </div>
                         {% endfor %}
                     </div>
                 {% endif %}

@@ -13,9 +13,9 @@ use App\Enum\OperationEnum;
  * assets/controllers/transaction_chart_controller.js.
  *
  * Deliberately dumb: no geometry, no crosshair. Chart.js handles scales and
- * tooltips; the controller owns the monthly chart's range buttons. This class
- * only fills gaps in months, picks a sensible starting range per currency and
- * caps the type list.
+ * tooltips; the controller owns the range buttons. This class only fills gaps
+ * in months, rolls them up into years, picks a sensible starting range per
+ * currency and caps the type list.
  */
 final class TransactionChartBuilder
 {
@@ -51,7 +51,6 @@ final class TransactionChartBuilder
         $period = $labels[0] === $labels[array_key_last($labels)]
             ? $labels[0]
             : $labels[0].' – '.$labels[array_key_last($labels)];
-        $lastIndex = array_key_last($monthKeys);
         $grouped = [];
         foreach ($rows as $row) {
             $grouped[$row['currency']][$row['month']] = $row;
@@ -80,25 +79,8 @@ final class TransactionChartBuilder
             }
 
             // Open on the shortest preset that still contains this currency's
-            // most recent movement. A ledger last touched in jun/22 therefore
-            // starts at 5Y, one touched two years ago at 2Y, and only genuinely
-            // old ledgers fall back to All.
-            $activeIndexes = [];
-            foreach (array_keys($values) as $month) {
-                $index = array_search($month, $monthKeys, true);
-                if (false !== $index) {
-                    $activeIndexes[] = $index;
-                }
-            }
-            $monthsAgo = [] === $activeIndexes ? 0 : $lastIndex - max($activeIndexes);
-            $defaultRange = match (true) {
-                \count($monthKeys) < 12 => 0,
-                $monthsAgo <= 11 => 12,
-                $monthsAgo <= 23 => 24,
-                $monthsAgo <= 35 => 36,
-                $monthsAgo <= 59 => 60,
-                default => 0,
-            };
+            // most recent movement; the yearly chart below uses the same start.
+            $defaultRange = $this->defaultRangeFor(array_keys($values), $monthKeys);
 
             $charts[] = [
                 'currency' => $currency->value,
@@ -107,6 +89,98 @@ final class TransactionChartBuilder
                 'period' => $period,
                 'defaultRange' => $defaultRange,
                 'labels' => $labels,
+                'credits' => $credits,
+                'debits' => $debits,
+                'net' => $net,
+            ];
+        }
+
+        return $charts;
+    }
+
+    /**
+     * Roll the monthly payload up into calendar-year bars. The dashboard shows
+     * this series beside the monthly one and lets it follow the same period
+     * selector: a window shorter than a year resolves to the latest year.
+     *
+     * @param list<string>                                                             $monthKeys full filtered history as Y-m months, chronological
+     * @param list<array{month: string, currency: string, credits: float, debits: float}> $rows
+     *
+     * @return list<array{
+     *     currency: string,
+     *     title: string,
+     *     symbol: string,
+     *     period: string,
+     *     defaultRange: int, months in the starting window, 0 for All,
+     *     defaultYears: int, whole years covered by that starting window,
+     *     labels: list<string>,
+     *     credits: list<float>,
+     *     debits: list<float>,
+     *     net: list<float>,
+     * }>
+     */
+    public function buildYearly(array $monthKeys, array $rows): array
+    {
+        if ([] === $monthKeys) {
+            return [];
+        }
+
+        $uniqueYears = [];
+        foreach ($monthKeys as $month) {
+            $uniqueYears[substr($month, 0, 4)] = true;
+        }
+        // PHP turns numeric-string array keys into ints; force strings so the
+        // JSON handed to Chart.js keeps year labels as "2025", not 2025.
+        $yearKeys = array_map('strval', array_keys($uniqueYears));
+        sort($yearKeys, SORT_STRING);
+        $lastYear = $yearKeys[array_key_last($yearKeys)];
+        $period = $yearKeys[0] === $lastYear
+            ? $yearKeys[0]
+            : $yearKeys[0].' – '.$lastYear;
+
+        $grouped = [];
+        $activeMonths = [];
+        foreach ($rows as $row) {
+            $currency = self::scalar($row['currency']);
+            $year = substr((string) $row['month'], 0, 4);
+            $grouped[$currency][$year] ??= ['credits' => 0.0, 'debits' => 0.0];
+            $grouped[$currency][$year]['credits'] += (float) $row['credits'];
+            $grouped[$currency][$year]['debits'] += (float) $row['debits'];
+            $activeMonths[$currency][] = (string) $row['month'];
+        }
+
+        $charts = [];
+        foreach (CurrencyEnum::cases() as $currency) {
+            $values = $grouped[$currency->value] ?? null;
+            if (null === $values) {
+                continue;
+            }
+
+            $credits = [];
+            $debits = [];
+            $net = [];
+            foreach ($yearKeys as $year) {
+                $row = $values[$year] ?? ['credits' => 0.0, 'debits' => 0.0];
+                $yearCredits = round((float) $row['credits'], 2);
+                $yearDebits = round((float) $row['debits'], 2);
+                $credits[] = $yearCredits;
+                $debits[] = $yearDebits;
+                $net[] = round($yearCredits - $yearDebits, 2);
+            }
+
+            $defaultRange = $this->defaultRangeFor($activeMonths[$currency->value] ?? [], $monthKeys);
+            $defaultYears = 0 === $defaultRange
+                ? \count($yearKeys)
+                : min(intdiv($defaultRange + 11, 12), \count($yearKeys));
+
+            $charts[] = [
+                'currency' => $currency->value,
+                'title' => $currency->labels(),
+                'symbol' => $currency->symbol(),
+                'period' => $period,
+                'defaultRange' => $defaultRange,
+                'defaultYears' => $defaultYears,
+                'labels' => $yearKeys,
                 'credits' => $credits,
                 'debits' => $debits,
                 'net' => $net,
@@ -326,6 +400,38 @@ final class TransactionChartBuilder
     private static function scalar(mixed $value): string
     {
         return $value instanceof \BackedEnum ? (string) $value->value : (string) $value;
+    }
+
+    /**
+     * Shortest preset still containing this currency's most recent movement.
+     * A ledger last touched in jun/22 opens on 5Y, one touched two years ago on
+     * 2Y, and only genuinely old ledgers fall back to All.
+     *
+     * @param list<string> $activeMonths Y-m keys with activity
+     * @param list<string> $monthKeys    full chronological history
+     */
+    private function defaultRangeFor(array $activeMonths, array $monthKeys): int
+    {
+        $activeIndexes = [];
+        foreach ($activeMonths as $month) {
+            $index = array_search($month, $monthKeys, true);
+            if (false !== $index) {
+                $activeIndexes[] = $index;
+            }
+        }
+
+        $monthsAgo = [] === $activeIndexes
+            ? 0
+            : array_key_last($monthKeys) - max($activeIndexes);
+
+        return match (true) {
+            \count($monthKeys) < 12 => 0,
+            $monthsAgo <= 11 => 12,
+            $monthsAgo <= 23 => 24,
+            $monthsAgo <= 35 => 36,
+            $monthsAgo <= 59 => 60,
+            default => 0,
+        };
     }
 
     private function formatMonthLabel(string $monthKey): string

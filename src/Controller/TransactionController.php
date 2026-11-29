@@ -64,9 +64,14 @@ final class TransactionController extends AbstractController
 
         // Charts follow the same filter as the table and summary strip. The
         // monthly chart receives the full filtered history and lets the browser
-        // pick the visible range; the type chart keeps at most seven slices.
+        // pick the visible range; the yearly chart beneath it follows that same
+        // range, rounded to whole years. The type chart keeps at most seven slices.
         $monthlyActivity = $transactionRepository->findMonthlyActivityByUser($user, $filter);
         $monthlyCharts = $chartBuilder->buildMonthly(
+            $monthlyActivity['months'],
+            $monthlyActivity['rows'],
+        );
+        $yearlyCharts = $chartBuilder->buildYearly(
             $monthlyActivity['months'],
             $monthlyActivity['rows'],
         );
@@ -84,6 +89,7 @@ final class TransactionController extends AbstractController
             'transactionCount' => $transactionRepository->countByUser($user, $filter),
             'currencySummaries' => $currencySummaries,
             'monthlyCharts' => $monthlyCharts,
+            'yearlyCharts' => $yearlyCharts,
             'typeCharts' => $typeCharts,
         ]);
     }

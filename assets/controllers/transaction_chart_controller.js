@@ -19,7 +19,8 @@ const NEUTRAL_RGB = '148, 163, 184';
 
 /** Month counts offered by the range buttons, with 0 meaning All. */
 const RANGES = [0, 3, 6, 12, 24, 36, 60];
-const SERIES_KINDS = ['monthly', 'cashflow'];
+const YEARLY_KINDS = ['yearly', 'yearlyCashflow'];
+const SERIES_KINDS = ['monthly', 'cashflow', ...YEARLY_KINDS];
 
 /**
  * Compact charts for the Transactions page and dashboard:
@@ -29,6 +30,8 @@ const SERIES_KINDS = ['monthly', 'cashflow'];
  *    whole filtered history; the
  *    3M/6M/1Y/2Y/3Y/5Y/All buttons slice it here, so old movements stay reachable.
  *    On pages with a period controller a selection is shared across charts;
+ *  - yearly versions of both series directly beneath them. They have no buttons
+ *    and follow the selected month window, rounded up to whole calendar years;
  *  - absolute money moved by operation (credits/debits) and by operation type,
  *    one doughnut per currency; both share the payload shape below.
  *
@@ -72,7 +75,7 @@ export default class extends Controller {
         this.rangeParam = RANGES.includes(preferred)
             ? preferred
             : (this.fullLabels.length >= 12 ? 12 : 0);
-        this.range = 0 === this.rangeParam ? this.fullLabels.length : this.rangeParam;
+        this.range = this.rangeFor(this.rangeParam);
         this.sliceHistory();
 
         this.chart = new Chart(
@@ -111,11 +114,10 @@ export default class extends Controller {
             return;
         }
 
-        // 0 is the All button; any larger value is a month count.
+        // 0 is the All button; any larger value is a month count. Yearly bars
+        // can only show whole years, so a sub-year window resolves to one bar.
         this.rangeParam = requested;
-        this.range = 0 === requested
-            ? this.fullLabels.length
-            : Math.min(requested, this.fullLabels.length);
+        this.range = this.rangeFor(requested);
         this.sliceHistory();
 
         this.chart.data.labels = this.labels;
@@ -143,7 +145,21 @@ export default class extends Controller {
     }
 
     isCashFlow() {
-        return 'cashflow' === this.kindValue;
+        return 'cashflow' === this.kindValue || 'yearlyCashflow' === this.kindValue;
+    }
+
+    isYearly() {
+        return YEARLY_KINDS.includes(this.kindValue);
+    }
+
+    /** Number of visible bars: months for monthly charts, years for yearly. */
+    rangeFor(months) {
+        if (0 === months) {
+            return this.fullLabels.length;
+        }
+
+        const points = this.isYearly() ? Math.ceil(months / 12) : months;
+        return Math.min(points, this.fullLabels.length);
     }
 
     cashFlowColors(alpha = 1) {
@@ -173,6 +189,13 @@ export default class extends Controller {
     }
 
     updateSummary() {
+        if (this.isYearly()) {
+            this.summaryTarget.textContent = 0 === this.rangeParam
+                ? `All time (${this.years(this.range)})`
+                : `Last ${this.years(this.range)}`;
+            return;
+        }
+
         this.summaryTarget.textContent = 0 === this.rangeParam
             ? `All time (${this.months(this.range)})`
             : `Last ${this.rangeParam} months`;
@@ -180,6 +203,10 @@ export default class extends Controller {
 
     months(count) {
         return `${count} ${count === 1 ? 'month' : 'months'}`;
+    }
+
+    years(count) {
+        return `${count} ${count === 1 ? 'year' : 'years'}`;
     }
 
     monthlyConfig() {
