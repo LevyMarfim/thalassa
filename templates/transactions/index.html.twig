@@ -45,8 +45,10 @@
             {% endif %}
 
             <section class="card card--compact tx-span-8" aria-labelledby="tx-monthly-heading">
-                <h2 id="tx-monthly-heading" class="sr-only">Monthly and yearly movement</h2>
                 {% if monthlyCharts is empty %}
+                    <div class="chart-heading-row">
+                        <h2 id="tx-monthly-heading">Monthly and yearly movement</h2>
+                    </div>
                     <div class="empty-state">
                         {% if filter.isActive %}
                             <p>No monthly activity matches these filters.</p>
@@ -57,17 +59,54 @@
                         {% endif %}
                     </div>
                 {% else %}
-                    <div class="chart-pairs">
-                        {% for chart in monthlyCharts %}
-                            <div class="chart-pair">
-                                <div class="chart-pair__item">
-                                    {{ include('components/_transaction_monthly_chart.html.twig', {chart: chart}) }}
-                                </div>
-                                <div class="chart-pair__item">
-                                    {{ include('components/_transaction_yearly_chart.html.twig', {chart: yearlyCharts[loop.index0]}) }}
-                                </div>
+                    <div class="chart-currency" data-controller="chart-currency-tabs">
+                        <div class="chart-heading-row">
+                            <h2 id="tx-monthly-heading">Monthly and yearly movement</h2>
+                            <div class="chart-heading-row__controls">
+                                {{ include('components/_chart_currency_tabs.html.twig', {
+                                    charts: monthlyCharts,
+                                    id_prefix: 'tx-monthly-currency',
+                                    tablist_label: 'Monthly movement currency'
+                                }) }}
+                                {# One selector per card, shared by both currencies. #}
+                                <span class="chart-period-group" role="group" aria-label="Time range">
+                                    {{ include('components/_chart_range_buttons.html.twig', {
+                                        chart: monthlyPeriodChart,
+                                        availableMonths: monthlyPeriodMonths,
+                                        controller: 'chart-period'
+                                    }) }}
+                                </span>
                             </div>
-                        {% endfor %}
+                        </div>
+                        <div class="chart-currency__panels">
+                            {% for chart in monthlyCharts %}
+                                <div class="chart-currency__panel"
+                                     role="tabpanel"
+                                     id="tx-monthly-currency-panel-{{ chart.currency|lower }}"
+                                     aria-labelledby="tx-monthly-currency-tab-{{ chart.currency|lower }}"
+                                     data-chart-currency-tabs-target="panel"
+                                     data-currency="{{ chart.currency }}"
+                                     {% if not loop.first %}hidden{% endif %}>
+                                    <div class="chart-pair">
+                                        <div class="chart-pair__item">
+                                            <h3 class="chart-pair__label">Monthly movement</h3>
+                                            {{ include('components/_transaction_monthly_chart.html.twig', {
+                                                chart: chart,
+                                                showCaption: false,
+                                                showRangeButtons: false
+                                            }) }}
+                                        </div>
+                                        <div class="chart-pair__item">
+                                            <h3 class="chart-pair__label">Yearly movement</h3>
+                                            {{ include('components/_transaction_yearly_chart.html.twig', {
+                                                chart: yearlyCharts[loop.index0],
+                                                showCaption: false
+                                            }) }}
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
                     </div>
                 {% endif %}
             </section>
@@ -92,8 +131,10 @@
             </section>
 
             <section class="card card--compact tx-span-12" aria-labelledby="tx-cashflow-heading">
-                <h2 id="tx-cashflow-heading" class="sr-only">Monthly and yearly cash flow</h2>
                 {% if monthlyCharts is empty %}
+                    <div class="chart-heading-row">
+                        <h2 id="tx-cashflow-heading">Cash flow</h2>
+                    </div>
                     <div class="empty-state">
                         {% if filter.isActive %}
                             <p>No cash flow matches these filters.</p>
@@ -104,17 +145,53 @@
                         {% endif %}
                     </div>
                 {% else %}
-                    <div class="chart-pairs">
-                        {% for chart in monthlyCharts %}
-                            <div class="chart-pair">
-                                <div class="chart-pair__item">
-                                    {{ include('components/_transaction_cashflow_chart.html.twig', {chart: chart}) }}
-                                </div>
-                                <div class="chart-pair__item">
-                                    {{ include('components/_transaction_yearly_cashflow_chart.html.twig', {chart: yearlyCharts[loop.index0]}) }}
-                                </div>
+                    <div class="chart-currency" data-controller="chart-currency-tabs">
+                        <div class="chart-heading-row">
+                            <h2 id="tx-cashflow-heading">Cash flow</h2>
+                            <div class="chart-heading-row__controls">
+                                {{ include('components/_chart_currency_tabs.html.twig', {
+                                    charts: monthlyCharts,
+                                    id_prefix: 'tx-cashflow-currency',
+                                    tablist_label: 'Cash flow currency'
+                                }) }}
+                                <span class="chart-period-group" role="group" aria-label="Time range">
+                                    {{ include('components/_chart_range_buttons.html.twig', {
+                                        chart: monthlyPeriodChart,
+                                        availableMonths: monthlyPeriodMonths,
+                                        controller: 'chart-period'
+                                    }) }}
+                                </span>
                             </div>
-                        {% endfor %}
+                        </div>
+                        <div class="chart-currency__panels">
+                            {% for chart in monthlyCharts %}
+                                <div class="chart-currency__panel"
+                                     role="tabpanel"
+                                     id="tx-cashflow-currency-panel-{{ chart.currency|lower }}"
+                                     aria-labelledby="tx-cashflow-currency-tab-{{ chart.currency|lower }}"
+                                     data-chart-currency-tabs-target="panel"
+                                     data-currency="{{ chart.currency }}"
+                                     {% if not loop.first %}hidden{% endif %}>
+                                    <div class="chart-pair">
+                                        <div class="chart-pair__item">
+                                            <h3 class="chart-pair__label">Monthly cash flow</h3>
+                                            {{ include('components/_transaction_cashflow_chart.html.twig', {
+                                                chart: chart,
+                                                showCaption: false,
+                                                showRangeButtons: false
+                                            }) }}
+                                        </div>
+                                        <div class="chart-pair__item">
+                                            <h3 class="chart-pair__label">Yearly cash flow</h3>
+                                            {{ include('components/_transaction_yearly_cashflow_chart.html.twig', {
+                                                chart: yearlyCharts[loop.index0],
+                                                showCaption: false
+                                            }) }}
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        </div>
                     </div>
                 {% endif %}
             </section>

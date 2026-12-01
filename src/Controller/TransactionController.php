@@ -4,14 +4,27 @@
 namespace App\Controller;
 
 use App\Chart\TransactionChartBuilder;
+use App\Dto\OfxDraft;
+use App\Dto\OfxUpload;
 use App\Dto\TransactionFilter;
 use App\Entity\Account;
+use App\Entity\OperationType;
+use App\Entity\Ticker;
 use App\Entity\Transaction;
 use App\Entity\User;
 use App\Enum\CurrencyEnum;
+use App\Form\OfxReviewFormType;
+use App\Form\OfxUploadFormType;
 use App\Form\TransactionFilterType;
 use App\Form\TransactionFormType;
+use App\Ofx\InvalidOfxFile;
+use App\Ofx\OfxDraftStore;
+use App\Ofx\OfxDuplicateDetector;
+use App\Ofx\OfxImporter;
+use App\Ofx\OfxParser;
 use App\Repository\AccountRepository;
+use App\Repository\OperationTypeRepository;
+use App\Repository\TickerRepository;
 use App\Repository\TransactionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -75,6 +88,15 @@ final class TransactionController extends AbstractController
             $monthlyActivity['months'],
             $monthlyActivity['rows'],
         );
+
+        // Both cards share one payload, so each heading gets a single selector
+        // for both currencies instead of a button set behind every tab.
+        $monthlyPeriodMonths = 0;
+        foreach ($monthlyCharts as $series) {
+            $monthlyPeriodMonths = max($monthlyPeriodMonths, \count($series['labels']));
+        }
+        $monthlyPeriodChart = $monthlyCharts[0] ?? null;
+
         $typeCharts = $chartBuilder->buildTypeValueMix(
             $transactionRepository->findOperationTypeTotalsByUser($user, $filter),
             $filter->isActive(),
@@ -90,6 +112,8 @@ final class TransactionController extends AbstractController
             'currencySummaries' => $currencySummaries,
             'monthlyCharts' => $monthlyCharts,
             'yearlyCharts' => $yearlyCharts,
+            'monthlyPeriodChart' => $monthlyPeriodChart,
+            'monthlyPeriodMonths' => $monthlyPeriodMonths,
             'typeCharts' => $typeCharts,
         ]);
     }
@@ -99,6 +123,7 @@ final class TransactionController extends AbstractController
         Request $request,
         EntityManagerInterface $entityManager,
         AccountRepository $accountRepository,
+        OperationTypeRepository $operationTypeRepository,
     ): Response {
         $user = $this->getUser();
         \assert($user instanceof User);
@@ -134,12 +159,203 @@ final class TransactionController extends AbstractController
             );
         }
 
+        // A separate form posts to its own action so the file never travels
+        // through (or competes with) the manual transaction form.
+        $uploadForm = $this->createForm(OfxUploadFormType::class, new OfxUpload($account), [
+            'user' => $user,
+            'operation_types' => $this->operationTypeChoices($operationTypeRepository),
+        ]);
+
         return $this->render('transactions/new.html.twig', [
             'form' => $form,
+            'uploadForm' => $uploadForm,
             // Carries the incoming account filter through the "Back" link so
             // leaving the form returns to the same filtered list.
             'filteredAccount' => $account,
         ]);
+    }
+
+    /**
+     * Upload parses into a session-backed draft; no ledger row is written until
+     * the user reviews every line and approves it.
+     */
+    #[Route('/ofx/upload', name: 'app_transactions_ofx_upload', methods: ['POST'])]
+    public function ofxUpload(
+        Request $request,
+        AccountRepository $accountRepository,
+        OperationTypeRepository $operationTypeRepository,
+        TickerRepository $tickerRepository,
+        OfxParser $parser,
+        OfxDraftStore $draftStore,
+        OfxDuplicateDetector $duplicateDetector,
+    ): Response {
+        $user = $this->getUser();
+        \assert($user instanceof User);
+
+        $account = null;
+        if ($request->query->has('account')) {
+            $account = $this->resolveAccount($request, $accountRepository, $user);
+        }
+
+        $upload = new OfxUpload($account);
+        $form = $this->createForm(OfxUploadFormType::class, $upload, [
+            'user' => $user,
+            'operation_types' => $this->operationTypeChoices($operationTypeRepository),
+        ]);
+        $form->handleRequest($request);
+
+        $returnAccount = $upload->account?->getId();
+        if (!$form->isSubmitted() || !$form->isValid()) {
+            foreach ($form->getErrors(true) as $error) {
+                $this->addFlash('error', (string) $error->getMessage());
+            }
+
+            return $this->redirectToNew($returnAccount);
+        }
+
+        \assert(null !== $upload->file);
+        \assert(null !== $upload->account);
+        if ($upload->account->getUser()?->getId() !== $user->getId()) {
+            throw $this->createNotFoundException('Account not found.');
+        }
+
+        try {
+            $contents = file_get_contents($upload->file->getPathname());
+            if (false === $contents) {
+                throw new InvalidOfxFile('The uploaded file could not be read.');
+            }
+
+            $statement = $parser->parse($contents, (string) $upload->operationTypeName);
+            if ([] === $statement->lines) {
+                throw new InvalidOfxFile('No transactions were found in this OFX statement.');
+            }
+
+            // Only symbols already in the ledger are attached. An unknown
+            // ticker stays available in the description for the user to read,
+            // but never creates a new ticker behind their back.
+            foreach ($statement->lines as $line) {
+                if (null === $line->tickerSymbol || '' === $line->tickerSymbol) {
+                    continue;
+                }
+
+                $ticker = $tickerRepository->findOneBy([
+                    'ticker' => strtoupper(trim($line->tickerSymbol)),
+                ]);
+                $line->tickerSymbol = $ticker instanceof Ticker ? (string) $ticker->getTicker() : null;
+            }
+        } catch (InvalidOfxFile $exception) {
+            $this->addFlash('error', $exception->getMessage());
+
+            return $this->redirectToNew($returnAccount);
+        }
+
+        $account = $upload->account;
+        $draft = new OfxDraft(
+            token: bin2hex(random_bytes(16)),
+            userId: $user->getId() ?? 0,
+            accountId: (int) $account->getId(),
+            accountName: (string) $account->getName(),
+            accountCurrency: $account->getCurrency()?->value ?? '',
+            filename: $upload->file->getClientOriginalName(),
+            statementCurrency: $statement->currency,
+            expiresAt: new \DateTimeImmutable('+30 minutes'),
+            lines: $statement->lines,
+            unmappedKinds: $statement->unmappedKinds,
+        );
+        $duplicateDetector->mark($draft, $user, $account);
+        $draftStore->save($draft);
+
+        return $this->redirectToRoute('app_transactions_ofx_review', ['token' => $draft->token]);
+    }
+
+    /**
+     * Every row must carry an explicit Approve/Skip decision before the form
+     * validates, so a half-reviewed statement can never be imported.
+     */
+    #[Route(
+        '/ofx/{token}/review',
+        name: 'app_transactions_ofx_review',
+        requirements: ['token' => '[A-Za-z0-9_-]{32}'],
+        methods: ['GET', 'POST'],
+    )]
+    public function ofxReview(
+        string $token,
+        Request $request,
+        OperationTypeRepository $operationTypeRepository,
+        TickerRepository $tickerRepository,
+        OfxDraftStore $draftStore,
+        OfxImporter $importer,
+    ): Response {
+        $user = $this->getUser();
+        \assert($user instanceof User);
+
+        $draft = $draftStore->find($token, $user->getId() ?? 0);
+        if (null === $draft) {
+            throw $this->createNotFoundException('OFX import not found.');
+        }
+
+        $form = $this->createForm(OfxReviewFormType::class, $draft, [
+            'operation_types' => $this->operationTypeChoices($operationTypeRepository),
+            'tickers' => $this->tickerChoices($tickerRepository),
+        ]);
+        $form->handleRequest($request);
+
+        if ($form->isSubmitted()) {
+            if ($form->isValid()) {
+                $inserted = $importer->import($draft);
+                $draftStore->remove($token);
+
+                if (0 === $inserted) {
+                    $this->addFlash('info', 'No transactions were imported.');
+                } else {
+                    $this->addFlash('success', sprintf('%d transaction(s) imported from OFX.', $inserted));
+                }
+
+                return $this->redirectToRoute('app_transactions', ['account' => $draft->accountId]);
+            }
+
+            // Keep the user's edits and decisions so a validation error does
+            // not send them back to the beginning of a long review.
+            $draftStore->save($draft);
+        }
+
+        return $this->render('transactions/ofx_review.html.twig', [
+            'draft' => $draft,
+            'form' => $form,
+            'token' => $token,
+            'currencyMismatch' => null !== $draft->statementCurrency
+                && '' !== $draft->accountCurrency
+                && strtoupper($draft->statementCurrency) !== strtoupper($draft->accountCurrency),
+        ]);
+    }
+
+    #[Route(
+        '/ofx/{token}/cancel',
+        name: 'app_transactions_ofx_cancel',
+        requirements: ['token' => '[A-Za-z0-9_-]{32}'],
+        methods: ['POST'],
+    )]
+    public function ofxCancel(
+        string $token,
+        Request $request,
+        OfxDraftStore $draftStore,
+    ): Response {
+        $user = $this->getUser();
+        \assert($user instanceof User);
+
+        $draft = $draftStore->find($token, $user->getId() ?? 0);
+        if (null === $draft) {
+            throw $this->createNotFoundException('OFX import not found.');
+        }
+
+        if (!$this->isCsrfTokenValid('cancel-ofx-import', $request->request->get('_token'))) {
+            throw $this->createAccessDeniedException('Invalid CSRF token.');
+        }
+
+        $draftStore->remove($token);
+        $this->addFlash('info', 'OFX import cancelled.');
+
+        return $this->redirectToNew($draft->accountId);
     }
 
     #[Route('/{id}/edit', name: 'app_transactions_edit', methods: ['GET', 'POST'])]
@@ -189,6 +405,54 @@ final class TransactionController extends AbstractController
         $this->addFlash('success', 'Transaction removed.');
 
         return $this->redirectToRoute('app_transactions', $listQuery);
+    }
+
+    /**
+     * @return array<string, string> label => value
+     */
+    private function operationTypeChoices(OperationTypeRepository $repository): array
+    {
+        $types = $repository->createQueryBuilder('o')
+            ->orderBy('LOWER(o.type)', 'ASC')
+            ->addOrderBy('o.type', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        $choices = [];
+        foreach ($types as $type) {
+            \assert($type instanceof OperationType);
+            $name = (string) $type->getType();
+            $choices[$name] = $name;
+        }
+
+        return $choices;
+    }
+
+    /**
+     * @return array<string, string> value => label
+     */
+    private function tickerChoices(TickerRepository $repository): array
+    {
+        $choices = [];
+        foreach ($repository->findBy([], ['ticker' => 'ASC']) as $ticker) {
+            \assert($ticker instanceof Ticker);
+            $label = sprintf(
+                '%s · %s',
+                $ticker->getTicker(),
+                $ticker->getName() ?? '',
+            );
+            $choices[$label] = (string) $ticker->getTicker();
+        }
+
+        return $choices;
+    }
+
+    private function redirectToNew(?int $accountId): Response
+    {
+        return $this->redirectToRoute(
+            'app_transactions_new',
+            null === $accountId ? [] : ['account' => $accountId],
+        );
     }
 
     /**

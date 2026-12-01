@@ -1,6 +1,6 @@
-{# Shared currency tabs for the home page's per-currency chart panels. Each tab
-   selects one panel; all panels stay in the DOM so period sync still reaches
-   every chart, including the ones that are currently hidden. #}
+{# Shared currency tabs for the dashboard and Transactions chart panels. Each
+   tab selects one panel; all panels stay in the DOM so period sync still
+   reaches every chart, including the ones that are currently hidden. #}
 {% set id_prefix = id_prefix|default('chart-currency') %}
 <div class="chart-tabs" role="tablist" aria-label="{{ tablist_label|default('Currency') }}">
     {% for chart in charts %}

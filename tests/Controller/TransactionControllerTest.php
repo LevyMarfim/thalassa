@@ -466,18 +466,101 @@ final class TransactionControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         self::assertCount(1, $crawler->filter('.tx-page[data-controller="chart-period"]'));
+        self::assertCount(2, $crawler->filter('.tx-page .chart-period-group'));
+        self::assertCount(0, $crawler->filter('.tx-page .chart-period-group[data-currency]'));
 
-        foreach (['monthly', 'cashflow'] as $kind) {
-            $panels = $crawler->filter(sprintf('[data-transaction-chart-kind-value="%s"]', $kind));
-            self::assertGreaterThan(0, $panels->count());
-            self::assertGreaterThan(0, $panels->first()->filter('.chart-range__button')->count());
+        // Each card has one heading selector and one currency tablist; the
+        // figures themselves no longer repeat either control.
+        foreach (['tx-monthly-heading', 'tx-cashflow-heading'] as $heading) {
+            $section = $crawler->filter(sprintf('section[aria-labelledby="%s"]', $heading));
+            self::assertCount(1, $section->filter('[data-controller="chart-currency-tabs"]'));
+            self::assertCount(1, $section->filter('.chart-period-group'));
+            self::assertGreaterThan(0, $section->filter('.chart-range__button')->count());
         }
 
-        // The yearly figures follow those buttons; they must not duplicate them.
-        foreach (['yearly', 'yearlyCashflow'] as $kind) {
+        foreach (['monthly', 'cashflow', 'yearly', 'yearlyCashflow'] as $kind) {
             $panels = $crawler->filter(sprintf('[data-transaction-chart-kind-value="%s"]', $kind));
             self::assertGreaterThan(0, $panels->count());
             self::assertCount(0, $panels->first()->filter('.chart-range'));
+        }
+    }
+
+    public function testTransactionsUseCurrencyTabsForBothChartPairs(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+        $this->seedTransactionData();
+        $this->createTransaction(
+            $this->uniqueDescription('TAB-BRL'),
+            100.00,
+            null,
+            OperationEnum::CREDIT,
+            '2026-10-10'
+        );
+        $this->createAccountWithTransaction(
+            $this->uniqueDescription('TAB-USD'),
+            90.00,
+            CurrencyEnum::USD,
+            OperationEnum::CREDIT
+        );
+
+        $crawler = $client->request('GET', '/transactions');
+
+        self::assertResponseIsSuccessful();
+        self::assertCount(2, $crawler->filter('.tx-page .chart-period-group'));
+        self::assertCount(0, $crawler->filter('.tx-page .chart-period-group[data-currency]'));
+
+        foreach ([
+            ['tx-monthly-heading', 'tx-monthly-currency', 'monthly', 'yearly'],
+            ['tx-cashflow-heading', 'tx-cashflow-currency', 'cashflow', 'yearlyCashflow'],
+        ] as [$heading, $prefix, $kind, $yearlyKind]) {
+            $section = $crawler->filter(sprintf('section[aria-labelledby="%s"]', $heading));
+            self::assertCount(1, $section->filter('[data-controller="chart-currency-tabs"]'));
+
+            $headingRow = $section->filter('.chart-heading-row');
+            self::assertCount(1, $headingRow);
+            self::assertCount(1, $headingRow->filter(sprintf('h2#%s', $heading)));
+            self::assertCount(1, $headingRow->filter('[role="tablist"]'));
+
+            $tabs = $headingRow->filter('[role="tab"]');
+            self::assertCount(2, $tabs);
+            self::assertSame('BRL', trim($tabs->eq(0)->text()));
+            self::assertSame('USD', trim($tabs->eq(1)->text()));
+            self::assertSame($prefix.'-tab-brl', $tabs->eq(0)->attr('id'));
+            self::assertSame($prefix.'-panel-brl', $tabs->eq(0)->attr('aria-controls'));
+            self::assertSame('true', $tabs->eq(0)->attr('aria-selected'));
+            self::assertSame('false', $tabs->eq(1)->attr('aria-selected'));
+            self::assertStringContainsString('chart-currency-tabs#select', (string) $tabs->eq(0)->attr('data-action'));
+
+            $panels = $section->filter('[role="tabpanel"]');
+            self::assertCount(2, $panels);
+            self::assertNull($panels->eq(0)->attr('hidden'));
+            self::assertNotNull($panels->eq(1)->attr('hidden'));
+            self::assertSame($prefix.'-panel-usd', $panels->eq(1)->attr('id'));
+
+            $period = $headingRow->filter('.chart-period-group');
+            self::assertCount(1, $period);
+            self::assertNull($period->attr('data-currency'));
+            self::assertStringContainsString(
+                'chart-period#showRange',
+                (string) $period->filter('.chart-range__button')->first()->attr('data-action')
+            );
+            self::assertSame(
+                'All',
+                $period->filter('.chart-range__button[aria-pressed="true"]')->text()
+            );
+
+            foreach (['BRL' => 100.0, 'USD' => 90.0] as $currency => $expected) {
+                $monthly = $this->chartData($crawler, $kind, $currency);
+                self::assertSame($currency, $monthly['currency']);
+                self::assertSame($expected, (float) array_sum($monthly['credits']));
+                self::assertSame($expected, (float) array_sum($monthly['net']));
+
+                $yearly = $this->chartData($crawler, $yearlyKind, $currency);
+                self::assertSame($currency, $yearly['currency']);
+                self::assertSame($expected, (float) array_sum($yearly['credits']));
+                self::assertSame($expected, (float) array_sum($yearly['net']));
+            }
         }
     }
 
@@ -590,8 +673,8 @@ final class TransactionControllerTest extends WebTestCase
         self::assertSame([100.0], array_map('floatval', $monthly['credits']));
         self::assertSame([0.0], array_map('floatval', $monthly['debits']));
 
-        $panel = $crawler->filter('[data-transaction-chart-kind-value="monthly"]')->first();
-        self::assertSame(['All'], $this->rangeLabels($panel));
+        $ranges = $crawler->filter('section[aria-labelledby="tx-monthly-heading"] .chart-period-group');
+        self::assertSame(['All'], $this->rangeLabels($ranges));
     }
 
     public function testMonthlyChartDefaultsToTheRangeCoveringOldActivity(): void
@@ -616,9 +699,10 @@ final class TransactionControllerTest extends WebTestCase
         self::assertSame(90.0, (float) array_sum($monthly['credits']));
 
         $panel = $crawler->filter('[data-transaction-chart-kind-value="monthly"]')->first();
+        $ranges = $crawler->filter('section[aria-labelledby="tx-monthly-heading"] .chart-period-group');
         $label = $this->rangeLabel($expected);
-        self::assertContains($label, $this->rangeLabels($panel));
-        self::assertSame([$label], $this->pressedRanges($panel));
+        self::assertContains($label, $this->rangeLabels($ranges));
+        self::assertSame([$label], $this->pressedRanges($ranges));
         self::assertStringContainsString(
             0 === $expected ? 'All time (' : 'Last '.$expected.' months',
             $panel->filter('.chart-summary')->text()
@@ -640,10 +724,10 @@ final class TransactionControllerTest extends WebTestCase
 
         // The 5Y button must be offered even when the ledger spans slightly
         // fewer than 60 months, otherwise its preselected state is impossible.
-        $panel = $crawler->filter('[data-transaction-chart-kind-value="monthly"]')->first();
+        $ranges = $crawler->filter('section[aria-labelledby="tx-monthly-heading"] .chart-period-group');
         $label = $this->rangeLabel($monthly['defaultRange']);
-        self::assertContains($label, $this->rangeLabels($panel));
-        self::assertSame([$label], $this->pressedRanges($panel));
+        self::assertContains($label, $this->rangeLabels($ranges));
+        self::assertSame([$label], $this->pressedRanges($ranges));
     }
 
     public function testMonthlyChartFallsBackToAllOnlyForVeryOldActivity(): void
@@ -659,7 +743,8 @@ final class TransactionControllerTest extends WebTestCase
         self::assertSame(0, $monthly['defaultRange']);
 
         $panel = $crawler->filter('[data-transaction-chart-kind-value="monthly"]')->first();
-        self::assertSame(['All'], $this->pressedRanges($panel));
+        $ranges = $crawler->filter('section[aria-labelledby="tx-monthly-heading"] .chart-period-group');
+        self::assertSame(['All'], $this->pressedRanges($ranges));
         self::assertStringContainsString('All time (', $panel->filter('.chart-summary')->text());
     }
 
@@ -685,7 +770,8 @@ final class TransactionControllerTest extends WebTestCase
         self::assertSame(100.0, (float) array_sum($monthly['credits']));
 
         $panel = $crawler->filter('[data-transaction-chart-kind-value="monthly"]')->first();
-        self::assertSame(['1Y'], $this->pressedRanges($panel));
+        $ranges = $crawler->filter('section[aria-labelledby="tx-monthly-heading"] .chart-period-group');
+        self::assertSame(['1Y'], $this->pressedRanges($ranges));
         self::assertStringContainsString('Last 12 months', $panel->filter('.chart-summary')->text());
     }
 
