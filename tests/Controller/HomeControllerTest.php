@@ -22,7 +22,7 @@ final class HomeControllerTest extends WebTestCase
         self::assertResponseRedirects('/login');
     }
 
-    public function testAuthenticatedHomeShowsUser(): void
+    public function testAuthenticatedHomeShowsUserInSidebar(): void
     {
         $client = static::createClient();
         $username = sprintf('home-%s', uniqid());
@@ -31,7 +31,8 @@ final class HomeControllerTest extends WebTestCase
         $crawler = $client->request('GET', '/');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('h1', $username);
+        self::assertSelectorTextContains('.dash-user__name', $username);
+        self::assertSelectorTextContains('h1.sr-only', 'Dashboard');
     }
 
     /**
@@ -63,8 +64,8 @@ final class HomeControllerTest extends WebTestCase
 
     /**
      * The profile and accounts lists were replaced by charts: the dashboard
-     * keeps its greeting, balance/monthly/operation/type charts, a whole-ledger
-     * summary and recent activity, but no duplicate account or profile card.
+     * keeps an accessible heading, the balance/monthly/cash-flow/type charts, a
+     * whole-ledger summary and recent activity, with no visible header block.
      */
     public function testHomeReplacesProfileAndAccountsCardsWithCharts(): void
     {
@@ -76,10 +77,14 @@ final class HomeControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertCount(0, $crawler->filter('#profile-heading'));
         self::assertCount(0, $crawler->filter('#accounts-heading'));
+        self::assertCount(0, $crawler->filter('.home-page .dash-header'));
+        self::assertCount(1, $crawler->filter('.home-page h1.sr-only'));
+        self::assertStringNotContainsString('Welcome back', $crawler->text());
 
         foreach ([
             'chart-heading',
             'monthly-heading',
+            'cashflow-heading',
             'monthly-types-heading',
             'operations-heading',
             'types-heading',
@@ -90,6 +95,67 @@ final class HomeControllerTest extends WebTestCase
 
         // No rows means no overview strip to render.
         self::assertCount(0, $crawler->filter('#home-summary-heading'));
+    }
+
+    /**
+     * All range-bearing charts share one period controller. Monthly movement
+     * and cash flow each keep one heading selector; it is not duplicated behind
+     * every currency tab. The nested yearly charts listen to the same selection
+     * without adding buttons of their own. The balance card keeps its caption
+     * selector.
+     */
+    public function testHomeChartsShareOnePeriodController(): void
+    {
+        $client = static::createClient();
+        $user = $this->createUser(sprintf('home-period-%s', uniqid()));
+        $client->loginUser($user);
+
+        $date = (new \DateTimeImmutable('now', new \DateTimeZone('America/Sao_Paulo')))
+            ->format('Y-m-10');
+        $this->seedChartAccount($user, CurrencyEnum::BRL, [
+            [$date, OperationEnum::CREDIT, 100.00],
+        ]);
+
+        $crawler = $client->request('GET', '/');
+
+        self::assertResponseIsSuccessful();
+        self::assertCount(1, $crawler->filter('.home-page[data-controller="chart-period"]'));
+        self::assertCount(2, $crawler->filter('.home-page .chart-period-group'));
+        self::assertCount(0, $crawler->filter('.home-page .chart-period-group[data-currency]'));
+
+        $participants = [
+            ['chart-heading', '[data-controller="balance-chart"]'],
+            ['monthly-heading', '[data-transaction-chart-kind-value="monthly"]'],
+            ['cashflow-heading', '[data-transaction-chart-kind-value="cashflow"]'],
+        ];
+        foreach ($participants as [$heading, $selector]) {
+            $section = $crawler->filter(sprintf('section[aria-labelledby="%s"]', $heading));
+            self::assertCount(1, $section);
+            self::assertCount(1, $section->filter($selector));
+            self::assertGreaterThan(0, $section->filter('.chart-range__button')->count());
+        }
+
+        foreach (['monthly-heading', 'cashflow-heading'] as $heading) {
+            self::assertCount(
+                1,
+                $crawler->filter(sprintf('section[aria-labelledby="%s"] .chart-period-group', $heading))
+            );
+        }
+
+        // Yearly movement and cash flow live inside those same cards and follow
+        // the shared period, so they must not render a second selector.
+        foreach (['yearly', 'yearlyCashflow'] as $kind) {
+            $panels = $crawler->filter(sprintf('[data-transaction-chart-kind-value="%s"]', $kind));
+            self::assertGreaterThan(0, $panels->count());
+            self::assertCount(0, $panels->first()->filter('.chart-range'));
+        }
+
+        foreach (['monthly-types-heading', 'operations-heading', 'types-heading'] as $heading) {
+            self::assertCount(
+                0,
+                $crawler->filter(sprintf('section[aria-labelledby="%s"] .chart-range', $heading))
+            );
+        }
     }
 
     /**
@@ -146,7 +212,202 @@ final class HomeControllerTest extends WebTestCase
         self::assertSame('BRL', $monthly['currency']);
         self::assertSame([100.0], array_map('floatval', $monthly['credits']));
         self::assertSame([30.0], array_map('floatval', $monthly['debits']));
+        self::assertSame([70.0], array_map('floatval', $monthly['net']));
         self::assertSame(0, $monthly['defaultRange']);
+    }
+
+    public function testHomeShowsMonthlyCashFlowChart(): void
+    {
+        $client = static::createClient();
+        $user = $this->createUser(sprintf('home-cashflow-%s', uniqid()));
+        $client->loginUser($user);
+
+        $date = (new \DateTimeImmutable('now', new \DateTimeZone('America/Sao_Paulo')))
+            ->format('Y-m-10');
+        $this->seedChartAccount($user, CurrencyEnum::BRL, [
+            [$date, OperationEnum::CREDIT, 100.00],
+            [$date, OperationEnum::DEBIT, 30.00],
+        ]);
+
+        $crawler = $client->request('GET', '/');
+
+        self::assertResponseIsSuccessful();
+        $panel = $crawler->filter('section[aria-labelledby="cashflow-heading"] [data-transaction-chart-kind-value="cashflow"]');
+        self::assertCount(1, $panel);
+
+        $data = $this->transactionChartData($crawler, 'cashflow');
+        self::assertSame('BRL', $data['currency']);
+        self::assertSame([100.0], array_map('floatval', $data['credits']));
+        self::assertSame([30.0], array_map('floatval', $data['debits']));
+        self::assertSame([70.0], array_map('floatval', $data['net']));
+        self::assertSame(0, $data['defaultRange']);
+        $headerRange = $crawler->filter(
+            'section[aria-labelledby="cashflow-heading"] .chart-period-group .chart-range__button[aria-pressed="true"]'
+        );
+        self::assertCount(1, $headerRange);
+        self::assertSame('All', $headerRange->text());
+    }
+
+    public function testHomeShowsYearlyMovementAndCashFlowCharts(): void
+    {
+        $client = static::createClient();
+        $user = $this->createUser(sprintf('home-yearly-%s', uniqid()));
+        $client->loginUser($user);
+
+        $now = new \DateTimeImmutable('now', new \DateTimeZone('America/Sao_Paulo'));
+        $currentYear = (int) $now->format('Y');
+        $previousYear = $currentYear - 1;
+        $this->seedChartAccount($user, CurrencyEnum::BRL, [
+            [sprintf('%d-10-10', $previousYear), OperationEnum::CREDIT, 100.00],
+            [sprintf('%d-11-12', $previousYear), OperationEnum::DEBIT, 30.00],
+            [sprintf('%d-01-10', $currentYear), OperationEnum::CREDIT, 200.00],
+        ]);
+
+        $crawler = $client->request('GET', '/');
+
+        self::assertResponseIsSuccessful();
+        $expectedLabels = [(string) $previousYear, (string) $currentYear];
+
+        $yearly = $this->transactionChartData($crawler, 'yearly', 'BRL');
+        self::assertSame($expectedLabels, $yearly['labels']);
+        self::assertSame([100.0, 200.0], array_map('floatval', $yearly['credits']));
+        self::assertSame([30.0, 0.0], array_map('floatval', $yearly['debits']));
+        self::assertSame([70.0, 200.0], array_map('floatval', $yearly['net']));
+        self::assertSame(12, $yearly['defaultRange']);
+        self::assertSame(1, $yearly['defaultYears']);
+
+        $cashFlow = $this->transactionChartData($crawler, 'yearlyCashflow', 'BRL');
+        self::assertSame($expectedLabels, $cashFlow['labels']);
+        self::assertSame([70.0, 200.0], array_map('floatval', $cashFlow['net']));
+
+        foreach (['yearly', 'yearlyCashflow'] as $kind) {
+            $panel = $crawler->filter(sprintf('[data-transaction-chart-kind-value="%s"]', $kind));
+            self::assertCount(1, $panel);
+            self::assertCount(0, $panel->filter('.chart-range'));
+            self::assertStringContainsString('Last 1 year', $panel->filter('.chart-summary')->text());
+        }
+    }
+
+    /**
+     * The dashboard shows one currency at a time in both range-bearing cards.
+     * Both panels stay in the DOM so the shared period selector still reaches
+     * every chart, and neither currency's values leak into the other's payload.
+     */
+    public function testHomeUsesCurrencyTabsForMonthlyAndCashFlowCharts(): void
+    {
+        $client = static::createClient();
+        $user = $this->createUser(sprintf('home-currency-tabs-%s', uniqid()));
+        $client->loginUser($user);
+
+        $date = (new \DateTimeImmutable('now', new \DateTimeZone('America/Sao_Paulo')))
+            ->format('Y-m-10');
+        $this->seedChartAccount($user, CurrencyEnum::BRL, [
+            [$date, OperationEnum::CREDIT, 100.00],
+            [$date, OperationEnum::DEBIT, 30.00],
+        ]);
+        $this->seedChartAccount($user, CurrencyEnum::USD, [
+            [$date, OperationEnum::CREDIT, 90.00],
+        ]);
+
+        $crawler = $client->request('GET', '/');
+
+        self::assertResponseIsSuccessful();
+        self::assertCount(2, $crawler->filter('.home-page .chart-period-group'));
+
+        foreach ([
+            ['monthly-heading', 'monthly-currency', 'monthly'],
+            ['cashflow-heading', 'cashflow-currency', 'cashflow'],
+        ] as [$heading, $prefix, $kind]) {
+            $section = $crawler->filter(sprintf('section[aria-labelledby="%s"]', $heading));
+            self::assertCount(1, $section->filter('[data-controller="chart-currency-tabs"]'));
+
+            // Title, currency tabs and this card's single period selector share
+            // one row; no copy is rendered behind each currency panel.
+            $headingRow = $section->filter('.chart-heading-row');
+            self::assertCount(1, $headingRow);
+            self::assertCount(1, $headingRow->filter(sprintf('h2#%s', $heading)));
+            self::assertCount(1, $headingRow->filter('[role="tablist"]'));
+
+            $tabs = $headingRow->filter('[role="tab"]');
+            self::assertCount(2, $tabs);
+            self::assertSame('BRL', trim($tabs->eq(0)->text()));
+            self::assertSame('USD', trim($tabs->eq(1)->text()));
+            self::assertSame($prefix.'-tab-brl', $tabs->eq(0)->attr('id'));
+            self::assertSame($prefix.'-panel-brl', $tabs->eq(0)->attr('aria-controls'));
+            self::assertSame('true', $tabs->eq(0)->attr('aria-selected'));
+            self::assertSame('false', $tabs->eq(1)->attr('aria-selected'));
+            self::assertSame('0', $tabs->eq(0)->attr('tabindex'));
+            self::assertSame('-1', $tabs->eq(1)->attr('tabindex'));
+            self::assertStringContainsString('chart-tabs__tab--active', (string) $tabs->eq(0)->attr('class'));
+            self::assertStringNotContainsString('chart-tabs__tab--active', (string) $tabs->eq(1)->attr('class'));
+            self::assertStringContainsString('chart-currency-tabs#select', (string) $tabs->eq(0)->attr('data-action'));
+            self::assertStringContainsString('chart-currency-tabs#navigate', (string) $tabs->eq(0)->attr('data-action'));
+
+            $panels = $section->filter('[role="tabpanel"]');
+            self::assertCount(2, $panels);
+            self::assertNull($panels->eq(0)->attr('hidden'));
+            self::assertNotNull($panels->eq(1)->attr('hidden'));
+            self::assertSame($prefix.'-panel-usd', $panels->eq(1)->attr('id'));
+            self::assertSame($prefix.'-tab-usd', $panels->eq(1)->attr('aria-labelledby'));
+
+            $period = $headingRow->filter('.chart-period-group');
+            self::assertCount(1, $period);
+            self::assertNull($period->attr('data-currency'));
+            self::assertGreaterThan(0, $period->filter('.chart-range__button')->count());
+            self::assertStringContainsString(
+                'chart-period#showRange',
+                (string) $period->filter('.chart-range__button')->first()->attr('data-action')
+            );
+            self::assertSame(
+                'All',
+                $period->filter('.chart-range__button[aria-pressed="true"]')->text()
+            );
+            self::assertCount(0, $section->filter('.chart-period-group[data-currency]'));
+
+            $brl = $this->transactionChartData($crawler, $kind, 'BRL');
+            $usd = $this->transactionChartData($crawler, $kind, 'USD');
+
+            self::assertSame('BRL', $brl['currency']);
+            self::assertSame([100.0], array_map('floatval', $brl['credits']));
+            self::assertSame([30.0], array_map('floatval', $brl['debits']));
+            self::assertSame([70.0], array_map('floatval', $brl['net']));
+
+            self::assertSame('USD', $usd['currency']);
+            self::assertSame([90.0], array_map('floatval', $usd['credits']));
+            self::assertSame([0.0], array_map('floatval', $usd['debits']));
+            self::assertSame([90.0], array_map('floatval', $usd['net']));
+
+            // Both yearly figures sit in the same currency panels and stay
+            // split by currency, with no additional range buttons.
+            $yearlyKind = 'monthly' === $kind ? 'yearly' : 'yearlyCashflow';
+            $yearlyPanels = $section->filter(sprintf('[data-transaction-chart-kind-value="%s"]', $yearlyKind));
+            self::assertCount(2, $yearlyPanels);
+            self::assertCount(0, $yearlyPanels->filter('.chart-range'));
+
+            // Monthly is the left column, yearly the right one for each currency.
+            $pairs = $section->filter('.chart-pair');
+            self::assertCount(2, $pairs);
+            foreach ($pairs as $pairNode) {
+                $items = (new Crawler($pairNode))->filter('.chart-pair__item');
+                self::assertCount(2, $items);
+                self::assertCount(1, $items->eq(0)->filter(sprintf('[data-transaction-chart-kind-value="%s"]', $kind)));
+                self::assertCount(1, $items->eq(1)->filter(sprintf('[data-transaction-chart-kind-value="%s"]', $yearlyKind)));
+            }
+
+            $expectedYear = [substr($date, 0, 4)];
+            $yearlyBrl = $this->transactionChartData($crawler, $yearlyKind, 'BRL');
+            $yearlyUsd = $this->transactionChartData($crawler, $yearlyKind, 'USD');
+
+            self::assertSame($expectedYear, $yearlyBrl['labels']);
+            self::assertSame([100.0], array_map('floatval', $yearlyBrl['credits']));
+            self::assertSame([30.0], array_map('floatval', $yearlyBrl['debits']));
+            self::assertSame([70.0], array_map('floatval', $yearlyBrl['net']));
+
+            self::assertSame($expectedYear, $yearlyUsd['labels']);
+            self::assertSame([90.0], array_map('floatval', $yearlyUsd['credits']));
+            self::assertSame([0.0], array_map('floatval', $yearlyUsd['debits']));
+            self::assertSame([90.0], array_map('floatval', $yearlyUsd['net']));
+        }
     }
 
     public function testHomeShowsMonthlyMovementByOperationTypeWithPicker(): void
@@ -447,24 +708,35 @@ final class HomeControllerTest extends WebTestCase
     }
 
     /**
-     * Reads the JSON handed to one of the small transaction charts.
+     * Reads the JSON handed to one of the small transaction charts. When a
+     * currency is given, that chart is selected from the per-currency panels
+     * rendered behind the dashboard's tabs.
      *
      * @return array<string, mixed>
      */
-    private function transactionChartData(Crawler $crawler, string $kind): array
+    private function transactionChartData(Crawler $crawler, string $kind, ?string $currency = null): array
     {
-        $panel = $crawler->filter(sprintf('[data-transaction-chart-kind-value="%s"]', $kind));
-        self::assertCount(1, $panel);
+        $matches = [];
+        $panels = $crawler->filter(sprintf('[data-transaction-chart-kind-value="%s"]', $kind));
+        foreach ($panels as $node) {
+            $panel = new Crawler($node);
+            $json = $panel->attr('data-transaction-chart-data-value');
+            self::assertNotNull($json);
 
-        $json = $panel->attr('data-transaction-chart-data-value');
-        self::assertNotNull($json);
+            $data = json_decode(
+                html_entity_decode($json, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                true,
+                512,
+                \JSON_THROW_ON_ERROR
+            );
+            if (null === $currency || ($data['currency'] ?? null) === $currency) {
+                $matches[] = $data;
+            }
+        }
 
-        return json_decode(
-            html_entity_decode($json, ENT_QUOTES | ENT_HTML5, 'UTF-8'),
-            true,
-            512,
-            \JSON_THROW_ON_ERROR
-        );
+        self::assertCount(1, $matches);
+
+        return $matches[0];
     }
 
     /**

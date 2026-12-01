@@ -1,0 +1,34 @@
+{# One currency's annual credits/debits, shown beside the monthly chart in the
+   same card. It has no range buttons: the card's selector (or the Transactions
+   page-wide one) broadcasts a month window, which this chart rounds up to
+   whole calendar years. #}
+{% set show_caption = showCaption is defined ? showCaption : true %}
+{% set default_is_all = chart.defaultRange == 0 %}
+<figure class="chart-panel chart-panel--compact chart-panel--secondary"
+        data-controller="transaction-chart"
+        data-transaction-chart-kind-value="yearly"
+        data-transaction-chart-data-value="{{ chart|json_encode|e('html_attr') }}">
+    {% if show_caption %}
+        <figcaption>
+            <span>{{ chart.title }} · yearly movement</span>
+        </figcaption>
+    {% endif %}
+
+    <div class="chart-canvas-wrap chart-canvas-wrap--compact">
+        <canvas data-transaction-chart-target="canvas"
+                role="img"
+                aria-label="Yearly credits and debits for {{ chart.title }} accounts"></canvas>
+    </div>
+
+    <p class="chart-summary" data-transaction-chart-target="summary" aria-live="polite">
+        {% if default_is_all %}
+            All time ({{ chart.labels|length }} {{ chart.labels|length == 1 ? 'year' : 'years' }})
+        {% else %}
+            Last {{ chart.defaultYears }} {{ chart.defaultYears == 1 ? 'year' : 'years' }}
+        {% endif %}
+    </p>
+
+    <noscript>
+        <p class="chart-noscript">Enable JavaScript to see the chart.</p>
+    </noscript>
+</figure>

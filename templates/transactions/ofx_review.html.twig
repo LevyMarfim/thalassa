@@ -1,0 +1,176 @@
+{# templates/transactions/ofx_review.html.twig #}
+{% extends 'layouts/dashboard.html.twig' %}
+{% set active_nav = 'transactions' %}
+
+{% block title %}Review OFX import · FinFlow{% endblock %}
+
+{% block dashboard_content %}
+    {% set decisions = draft.approvedCount + draft.skippedCount %}
+    {% set progress = draft.lines|length > 0 ? (((decisions * 100) / (draft.lines|length))|round) : 100 %}
+
+    {# Kept outside the review form so the toolbar's Cancel button can post its
+       own CSRF token without nesting forms. #}
+    <form id="ofx-cancel-form" class="ofx-cancel" method="post" action="{{ path('app_transactions_ofx_cancel', {token: token}) }}" hidden>
+        <input type="hidden" name="_token" value="{{ csrf_token('cancel-ofx-import') }}">
+    </form>
+
+    {{ form_start(form, {attr: {class: 'ofx-review', novalidate: 'novalidate', 'data-controller': 'ofx-review', 'data-action': 'change->ofx-review#update'}}) }}
+        <section class="ofx-toolbar" aria-label="Import progress and actions">
+            <div class="ofx-toolbar__heading">
+                <p class="ofx-eyebrow">Review &amp; confirm</p>
+                <h1>Review OFX import</h1>
+                <p class="help-text">
+                    {{ draft.lines|length }} rows · {{ draft.filename }} ·
+                    {{ draft.accountName }} ({{ draft.accountCurrency }})
+                    <a class="ofx-toolbar__back" href="{{ path('app_transactions_new', {account: draft.accountId}) }}">Back</a>
+                </p>
+            </div>
+
+            <div class="ofx-toolbar__stats">
+                <div class="ofx-stats">
+                    <div class="ofx-stat ofx-stat--waiting">
+                        <span>Waiting</span>
+                        <strong data-ofx-review-target="waiting" aria-live="polite">{{ draft.undecidedCount }}</strong>
+                    </div>
+                    <div class="ofx-stat ofx-stat--approved">
+                        <span>Approved</span>
+                        <strong data-ofx-review-target="approved" aria-live="polite">{{ draft.approvedCount }}</strong>
+                    </div>
+                    <div class="ofx-stat">
+                        <span>Skipped</span>
+                        <strong data-ofx-review-target="skipped" aria-live="polite">{{ draft.skippedCount }}</strong>
+                    </div>
+                    <div class="ofx-stat ofx-stat--duplicate">
+                        <span>Duplicates</span>
+                        <strong>{{ draft.lines|filter(line => line.possibleDuplicate)|length }}</strong>
+                    </div>
+                </div>
+                <div class="ofx-progress" role="progressbar" aria-valuenow="{{ progress }}" aria-valuemin="0" aria-valuemax="100" data-ofx-review-target="progress">
+                    <span style="width: {{ progress }}%" data-ofx-review-target="bar"></span>
+                </div>
+            </div>
+
+            <div class="ofx-toolbar__actions">
+                <button type="submit" class="btn btn--primary">Import approved</button>
+                <button type="submit" form="ofx-cancel-form" formmethod="post" class="btn btn--ghost">Cancel</button>
+            </div>
+        </section>
+
+        {{ form_errors(form) }}
+
+        <div class="ofx-alerts">
+            {% if currencyMismatch %}
+                <div class="alert alert--error">
+                    This statement declares {{ draft.statementCurrency }}, but the selected account uses
+                    {{ draft.accountCurrency }}. Amounts are never converted or combined; check each row
+                    before approving it.
+                </div>
+            {% endif %}
+
+            {% if draft.unmappedKinds is not empty %}
+                <div class="alert alert--error">
+                    Unsupported OFX transaction type(s): {{ draft.unmappedKinds|join(', ') }}.
+                    They are shown below as editable rows so you can skip or complete them manually.
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="ofx-list">
+            {% for lineForm in form.lines %}
+                {% set line = lineForm.vars.value %}
+                <article class="ofx-row {{ line.possibleDuplicate ? 'ofx-row--duplicate' : '' }}">
+                    <div class="ofx-row__main">
+                        <span class="ofx-row__index">{{ loop.index }}</span>
+
+                        <div class="ofx-row__identity">
+                            <div class="ofx-row__meta">
+                                <span>{{ line.sourceKind ?: 'OFX transaction' }}</span>
+                                {% if line.sourceId %}<span class="ofx-row__fitid">FITID {{ line.sourceId }}</span>{% endif %}
+                                {% if line.nonCash %}<span class="ofx-row__tag">Non-cash</span>{% endif %}
+                                {% if line.possibleDuplicate %}<span class="ofx-badge">Likely duplicate</span>{% endif %}
+                            </div>
+
+                            {{ form_errors(lineForm) }}
+
+                            <div class="form-field ofx-row__description">
+                                {{ form_label(lineForm.description, null, {label_attr: {class: 'form-label'}}) }}
+                                {{ form_widget(lineForm.description) }}
+                                {{ form_errors(lineForm.description) }}
+                            </div>
+                        </div>
+
+                        <div class="ofx-row__fields">
+                            <div class="form-field">
+                                {{ form_label(lineForm.movement, null, {label_attr: {class: 'form-label'}}) }}
+                                {{ form_widget(lineForm.movement) }}
+                                {{ form_errors(lineForm.movement) }}
+                            </div>
+                            <div class="form-field">
+                                {{ form_label(lineForm.liquidation, null, {label_attr: {class: 'form-label'}}) }}
+                                {{ form_widget(lineForm.liquidation) }}
+                                {{ form_errors(lineForm.liquidation) }}
+                            </div>
+                            <div class="form-field">
+                                {{ form_label(lineForm.operation, null, {label_attr: {class: 'form-label'}}) }}
+                                {{ form_widget(lineForm.operation) }}
+                                {{ form_errors(lineForm.operation) }}
+                            </div>
+                            <div class="form-field">
+                                {{ form_label(lineForm.totalPrice, null, {label_attr: {class: 'form-label'}}) }}
+                                {{ form_widget(lineForm.totalPrice) }}
+                                {{ form_errors(lineForm.totalPrice) }}
+                            </div>
+                            <div class="form-field">
+                                {{ form_label(lineForm.operationTypeName, null, {label_attr: {class: 'form-label'}}) }}
+                                {{ form_widget(lineForm.operationTypeName) }}
+                                {{ form_errors(lineForm.operationTypeName) }}
+                            </div>
+                        </div>
+
+                        <div class="form-field ofx-row__decision">
+                            {{ form_label(lineForm.decision, 'Decision', {label_attr: {class: 'form-label'}}) }}
+                            {{ form_widget(lineForm.decision) }}
+                            {{ form_errors(lineForm.decision) }}
+                        </div>
+                    </div>
+
+                    <details class="ofx-row__details">
+                        <summary>Investment details</summary>
+                        <div class="tx-form">
+                            <div class="form-field">
+                                {{ form_label(lineForm.tickerSymbol, null, {label_attr: {class: 'form-label'}}) }}
+                                {{ form_widget(lineForm.tickerSymbol) }}
+                                {{ form_errors(lineForm.tickerSymbol) }}
+                            </div>
+                            <div class="form-field">
+                                {{ form_label(lineForm.amount, null, {label_attr: {class: 'form-label'}}) }}
+                                {{ form_widget(lineForm.amount) }}
+                                {{ form_errors(lineForm.amount) }}
+                            </div>
+                            <div class="form-field">
+                                {{ form_label(lineForm.unitPrice, null, {label_attr: {class: 'form-label'}}) }}
+                                {{ form_widget(lineForm.unitPrice) }}
+                                {{ form_errors(lineForm.unitPrice) }}
+                            </div>
+                            <div class="form-field">
+                                {{ form_label(lineForm.market, null, {label_attr: {class: 'form-label'}}) }}
+                                {{ form_widget(lineForm.market) }}
+                                {{ form_errors(lineForm.market) }}
+                            </div>
+                            <div class="form-field">
+                                {{ form_label(lineForm.invoice, null, {label_attr: {class: 'form-label'}}) }}
+                                {{ form_widget(lineForm.invoice) }}
+                                {{ form_errors(lineForm.invoice) }}
+                            </div>
+                        </div>
+                    </details>
+                </article>
+            {% endfor %}
+        </div>
+
+        <div class="ofx-bottom">
+            <span class="help-text">Every row needs Approve or Skip before anything is imported.</span>
+            <button type="submit" class="btn btn--primary">Import approved</button>
+        </div>
+    {{ form_end(form) }}
+{% endblock %}

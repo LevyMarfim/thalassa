@@ -44,18 +44,40 @@ final class HomeController extends AbstractController
             ];
         }
 
+        // One panel per currency: a BRL line and a USD line on the same axis
+        // would look comparable when they are not.
+        $charts = $balanceChartBuilder->build(
+            $accounts,
+            $monthlyBalances['balances'],
+            $monthlyBalances['months'],
+        );
+        $monthlyCharts = $transactionChartBuilder->buildMonthly(
+            $monthlyActivity['months'],
+            $monthlyActivity['rows'],
+        );
+        // The yearly series sits beneath its monthly counterpart in the same
+        // card and has no selector of its own; it follows the shared period.
+        $yearlyCharts = $transactionChartBuilder->buildYearly(
+            $monthlyActivity['months'],
+            $monthlyActivity['rows'],
+        );
+
+        // Monthly movement and cash flow share one payload, so each card needs
+        // just one heading selector — not a copy behind every currency tab.
+        // Offer every window covered by either currency; start on the first
+        // (visible) series' default range.
+        $monthlyPeriodMonths = 0;
+        foreach ($monthlyCharts as $series) {
+            $monthlyPeriodMonths = max($monthlyPeriodMonths, \count($series['labels']));
+        }
+        $monthlyPeriodChart = $monthlyCharts[0] ?? null;
+
         return $this->render('home/index.html.twig', [
-            // One panel per currency: a BRL line and a USD line on the same
-            // axis would look comparable when they are not.
-            'charts' => $balanceChartBuilder->build(
-                $accounts,
-                $monthlyBalances['balances'],
-                $monthlyBalances['months'],
-            ),
-            'monthlyCharts' => $transactionChartBuilder->buildMonthly(
-                $monthlyActivity['months'],
-                $monthlyActivity['rows'],
-            ),
+            'charts' => $charts,
+            'monthlyCharts' => $monthlyCharts,
+            'yearlyCharts' => $yearlyCharts,
+            'monthlyPeriodChart' => $monthlyPeriodChart,
+            'monthlyPeriodMonths' => $monthlyPeriodMonths,
             'monthlyTypeCharts' => $transactionChartBuilder->buildMonthlyType(
                 $monthlyTypeActivity['months'],
                 $monthlyTypeActivity['rows'],

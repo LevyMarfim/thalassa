@@ -14,6 +14,45 @@
         </header>
 
         <div class="dash-grid">
+            <section class="card card--wide" aria-labelledby="ofx-heading">
+                <h2 id="ofx-heading">Import an OFX statement</h2>
+                <p class="help-text">
+                    Bank and investment transactions are parsed into a review list. Nothing is added
+                    until you approve each row; drafts stay in this browser session for 30 minutes.
+                </p>
+
+                {{ form_start(uploadForm, {
+                    attr: {class: 'tx-form-shell', novalidate: 'novalidate'},
+                    action: path('app_transactions_ofx_upload', filteredAccount ? {account: filteredAccount.id} : {}),
+                }) }}
+                    {{ form_errors(uploadForm) }}
+
+                    <div class="tx-form">
+                        <div class="form-field form-field--medium">
+                            {{ form_label(uploadForm.account, null, {label_attr: {class: 'form-label'}}) }}
+                            {{ form_widget(uploadForm.account) }}
+                            {{ form_errors(uploadForm.account) }}
+                        </div>
+                        <div class="form-field form-field--medium">
+                            {{ form_label(uploadForm.operationTypeName, null, {label_attr: {class: 'form-label'}}) }}
+                            {{ form_widget(uploadForm.operationTypeName) }}
+                            {{ form_help(uploadForm.operationTypeName) }}
+                            {{ form_errors(uploadForm.operationTypeName) }}
+                        </div>
+                        <div class="form-field form-field--wide">
+                            {{ form_label(uploadForm.file, null, {label_attr: {class: 'form-label'}}) }}
+                            {{ form_widget(uploadForm.file) }}
+                            <small class="help-text">.ofx, .qfx or .xml · up to 5 MB · 500 transactions</small>
+                            {{ form_errors(uploadForm.file) }}
+                        </div>
+                    </div>
+
+                    <div class="tx-form__actions">
+                        <button type="submit" class="btn btn--primary">Review statement</button>
+                    </div>
+                {{ form_end(uploadForm) }}
+            </section>
+
             <section class="card card--wide" aria-labelledby="new-heading">
                 <h2 id="new-heading">Transaction details</h2>
                 <p class="help-text">The essentials first; cost-basis details can be left blank.</p>

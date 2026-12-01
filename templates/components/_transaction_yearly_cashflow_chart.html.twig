@@ -1,0 +1,33 @@
+{# One currency's annual net cash flow (yearly credits minus debits). It reuses
+   the yearly payload and follows the same selected period as the monthly cash
+   flow; sub-year windows show the latest calendar year. #}
+{% set show_caption = showCaption is defined ? showCaption : true %}
+{% set default_is_all = chart.defaultRange == 0 %}
+<figure class="chart-panel chart-panel--compact chart-panel--secondary"
+        data-controller="transaction-chart"
+        data-transaction-chart-kind-value="yearlyCashflow"
+        data-transaction-chart-data-value="{{ chart|json_encode|e('html_attr') }}">
+    {% if show_caption %}
+        <figcaption>
+            <span>{{ chart.title }} · yearly cash flow</span>
+        </figcaption>
+    {% endif %}
+
+    <div class="chart-canvas-wrap chart-canvas-wrap--compact">
+        <canvas data-transaction-chart-target="canvas"
+                role="img"
+                aria-label="Yearly net cash flow for {{ chart.title }} accounts"></canvas>
+    </div>
+
+    <p class="chart-summary" data-transaction-chart-target="summary" aria-live="polite">
+        {% if default_is_all %}
+            All time ({{ chart.labels|length }} {{ chart.labels|length == 1 ? 'year' : 'years' }})
+        {% else %}
+            Last {{ chart.defaultYears }} {{ chart.defaultYears == 1 ? 'year' : 'years' }}
+        {% endif %}
+    </p>
+
+    <noscript>
+        <p class="chart-noscript">Enable JavaScript to see the chart.</p>
+    </noscript>
+</figure>

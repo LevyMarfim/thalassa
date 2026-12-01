@@ -1,0 +1,18 @@
+{# Shared currency tabs for the dashboard and Transactions chart panels. Each
+   tab selects one panel; all panels stay in the DOM so period sync still
+   reaches every chart, including the ones that are currently hidden. #}
+{% set id_prefix = id_prefix|default('chart-currency') %}
+<div class="chart-tabs" role="tablist" aria-label="{{ tablist_label|default('Currency') }}">
+    {% for chart in charts %}
+        <button type="button"
+                class="chart-tabs__tab{{ loop.first ? ' chart-tabs__tab--active' : '' }}"
+                role="tab"
+                id="{{ id_prefix }}-tab-{{ chart.currency|lower }}"
+                aria-controls="{{ id_prefix }}-panel-{{ chart.currency|lower }}"
+                aria-selected="{{ loop.first ? 'true' : 'false' }}"
+                tabindex="{{ loop.first ? '0' : '-1' }}"
+                data-chart-currency-tabs-target="tab"
+                data-action="click->chart-currency-tabs#select keydown->chart-currency-tabs#navigate"
+                data-chart-currency-tabs-currency-param="{{ chart.currency }}">{{ chart.currency }}</button>
+    {% endfor %}
+</div>

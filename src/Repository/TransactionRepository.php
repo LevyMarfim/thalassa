@@ -3,6 +3,7 @@
 namespace App\Repository;
 
 use App\Dto\TransactionFilter;
+use App\Entity\Account;
 use App\Entity\Transaction;
 use App\Entity\User;
 use App\Enum\CurrencyEnum;
@@ -121,6 +122,27 @@ class TransactionRepository extends ServiceEntityRepository
         $this->applyCriteria($qb, $user, $filter);
 
         return (int) $qb->getQuery()->getSingleScalarResult();
+    }
+
+    /**
+     * Lightweight rows used to flag likely duplicates during an OFX import.
+     * Only the four fingerprint columns are selected; no entities are hydrated.
+     *
+     * @return list<array{movement: mixed, operation: mixed, totalPrice: mixed, description: mixed}>
+     */
+    public function findImportFingerprintsByUserAndAccount(User $user, Account $account): array
+    {
+        return $this->createQueryBuilder('t')
+            ->select('t.movement AS movement')
+            ->addSelect('t.operation AS operation')
+            ->addSelect('t.totalPrice AS totalPrice')
+            ->addSelect('t.description AS description')
+            ->andWhere('t.user = :user')
+            ->andWhere('t.account = :account')
+            ->setParameter('user', $user)
+            ->setParameter('account', $account)
+            ->getQuery()
+            ->getArrayResult();
     }
 
     /**

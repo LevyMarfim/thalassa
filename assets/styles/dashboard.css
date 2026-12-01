@@ -441,6 +441,49 @@ span.dash-nav__item { cursor: default; }
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
 }
 
+/* Currency tabs on the dashboard and Transactions: one currency is visible at
+   a time, but every panel stays mounted so period changes reach them all. */
+.chart-tabs {
+    display: inline-flex;
+    gap: 4px;
+    margin: -2px 0 12px;
+    padding: 2px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.14);
+}
+
+.chart-tabs__tab {
+    border: 0;
+    background: transparent;
+    color: var(--color-text-muted);
+    font: inherit;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 4px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.chart-tabs__tab:hover {
+    color: var(--color-text);
+}
+
+.chart-tabs__tab:focus-visible {
+    color: var(--color-text);
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.chart-tabs__tab--active {
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+}
+
+.chart-currency__panels { min-width: 0; }
+
 .chart-canvas-wrap {
     position: relative;
     width: 100%;
@@ -556,6 +599,8 @@ span.dash-nav__item { cursor: default; }
     border: 1px solid transparent;
     font-weight: 600;
     font-size: 0.95rem;
+    /* Anchors styled as buttons shouldn't keep the native link underline. */
+    text-decoration: none;
     cursor: pointer;
     transition: background .15s ease, transform .05s ease;
 }
@@ -1092,6 +1137,366 @@ a.type-list__name:hover {
 .tx-form .form-field:has(.form-errors),
 .tx-form .form-field:has(ul) { align-self: stretch; }
 
+/* OFX review: a compact review workspace. The sticky toolbar holds progress
+   and actions; rows stay dense and editable inline instead of becoming a stack
+   of tall cards. Description is the widest field so rows stay recognisable. */
+.ofx-cancel { display: none; }
+
+.ofx-review {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ofx-toolbar {
+    position: sticky;
+    top: 12px;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: minmax(230px, 1.3fr) minmax(270px, 1fr) auto;
+    align-items: center;
+    gap: 18px;
+    padding: 14px 18px;
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.94);
+    box-shadow: 0 10px 28px rgba(15, 23, 42, 0.1);
+    backdrop-filter: blur(12px);
+}
+
+.ofx-eyebrow {
+    margin: 0 0 3px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-primary-dark);
+}
+
+.ofx-toolbar h1 {
+    margin: 0;
+    font-size: 1.32rem;
+    letter-spacing: -0.02em;
+}
+
+.ofx-toolbar .help-text { font-size: 0.76rem; }
+
+.ofx-toolbar__back {
+    margin-left: 8px;
+    color: var(--color-primary-dark);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.ofx-toolbar__back:hover { text-decoration: underline; }
+
+.ofx-toolbar__stats { min-width: 0; }
+
+.ofx-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(64px, 1fr));
+    gap: 6px;
+}
+
+.ofx-stat {
+    padding: 7px 9px;
+    border: 1px solid #eef2f7;
+    border-radius: 9px;
+    background: #f8fafc;
+}
+
+.ofx-stat span {
+    display: block;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+.ofx-stat strong { font-size: 1.1rem; line-height: 1.15; }
+.ofx-stat--waiting strong { color: #b45309; }
+.ofx-stat--approved strong { color: var(--color-primary-dark); }
+.ofx-stat--duplicate strong { color: #b91c1c; }
+
+.ofx-progress {
+    height: 4px;
+    margin-top: 8px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+
+.ofx-progress span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--color-primary), #38bdf8);
+    transition: width .2s ease;
+}
+
+.ofx-toolbar__actions {
+    display: flex;
+    gap: 8px;
+}
+
+.ofx-toolbar__actions .btn {
+    padding: 9px 14px;
+    font-size: 0.86rem;
+    white-space: nowrap;
+}
+
+.ofx-alerts:empty { display: none; }
+.ofx-alerts .alert {
+    margin-bottom: 8px;
+    padding: 9px 12px;
+    font-size: 0.82rem;
+}
+
+.ofx-list {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+    overflow: hidden;
+}
+
+.ofx-row {
+    border-left: 3px solid transparent;
+    border-bottom: 1px solid var(--color-border);
+    transition: background .15s ease, border-color .15s ease;
+}
+
+.ofx-row:last-child { border-bottom: 0; }
+.ofx-row:hover { background: #fbfdff; }
+
+.ofx-row:has(input[value="approve"]:checked) {
+    border-left-color: var(--color-primary);
+    background: #fbfffd;
+}
+
+.ofx-row:has(input[value="skip"]:checked) {
+    border-left-color: #cbd5e1;
+    background: #f8fafc;
+}
+
+.ofx-row--duplicate { border-left-color: #f59e0b; }
+
+.ofx-row__main {
+    display: grid;
+    grid-template-columns: 30px minmax(240px, 1.5fr) minmax(480px, 3fr) 162px;
+    align-items: start;
+    gap: 12px;
+    padding: 12px 16px;
+}
+
+.ofx-row__index {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: var(--color-text-muted);
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.ofx-row__identity { min-width: 0; }
+
+.ofx-row__meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 5px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+.ofx-row__fitid {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    color: #94a3b8;
+}
+
+.ofx-row__tag {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.ofx-badge {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #fff7ed;
+    border: 1px solid #fed7aa;
+    color: #9a3412;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.ofx-row .form-field { gap: 3px; }
+
+.ofx-row .form-label {
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+}
+
+.ofx-row .form-input {
+    min-height: 38px;
+    padding: 8px 10px;
+    border-radius: 7px;
+    font-size: 0.86rem;
+}
+
+.ofx-row__fields {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(96px, 1fr));
+    gap: 8px;
+}
+
+.ofx-row__decision { min-width: 0; }
+
+/* Expanded radios become a compact segmented control instead of a scattered
+   list, while remaining real radios for keyboard and form semantics. */
+.ofx-decision {
+    position: relative;
+    display: inline-flex;
+    gap: 3px;
+    padding: 3px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    background: #f1f5f9;
+}
+
+.ofx-decision input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.ofx-decision label {
+    padding: 6px 10px;
+    border-radius: 999px;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    font-size: 0.78rem;
+    font-weight: 600;
+    transition: background .15s ease, color .15s ease, box-shadow .15s ease;
+}
+
+.ofx-decision label:hover { color: var(--color-text); }
+
+.ofx-decision input:checked + label {
+    background: #fff;
+    color: var(--color-primary-dark);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+.ofx-decision input[value="skip"]:checked + label { color: #475569; }
+
+.ofx-decision input:focus-visible + label {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+}
+
+.ofx-row__details {
+    margin: 0 16px 10px 58px;
+    border-top: 1px dashed var(--color-border);
+}
+
+.ofx-row__details summary {
+    padding: 7px 0;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    font-size: 0.72rem;
+    font-weight: 600;
+    list-style: none;
+}
+
+.ofx-row__details summary::-webkit-details-marker { display: none; }
+
+.ofx-row__details summary::before {
+    content: "+";
+    display: inline-block;
+    width: 14px;
+    color: var(--color-primary-dark);
+    font-weight: 700;
+}
+
+.ofx-row__details[open] summary::before { content: "−"; }
+
+.ofx-row__details .tx-form {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    padding: 8px 0 2px;
+}
+
+.ofx-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 4px 2px 12px;
+}
+
+.ofx-bottom .btn { padding: 10px 16px; }
+
+@media (max-width: 1180px) {
+    .ofx-toolbar { grid-template-columns: minmax(220px, 1fr) auto; }
+    .ofx-toolbar__stats { grid-column: 1 / -1; grid-row: 2; }
+    .ofx-row__main { grid-template-columns: 30px minmax(0, 1fr) 162px; }
+    .ofx-row__decision { grid-column: 3; grid-row: 1; }
+    .ofx-row__fields { grid-column: 2 / -1; }
+}
+
+@media (max-width: 760px) {
+    .ofx-review { gap: 10px; }
+    .ofx-toolbar {
+        position: static;
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+    .ofx-toolbar__actions { width: 100%; }
+    .ofx-toolbar__actions .btn { flex: 1; }
+    .ofx-row__main {
+        grid-template-columns: 26px minmax(0, 1fr);
+        gap: 10px;
+        padding: 10px 12px;
+    }
+    .ofx-row__decision { grid-column: 2; grid-row: auto; }
+    .ofx-row__fields {
+        grid-column: 2;
+        grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+    }
+    .ofx-row__decision .ofx-decision { width: 100%; }
+    .ofx-row__decision label { flex: 1; text-align: center; }
+    .ofx-row__details { margin-left: 12px; margin-right: 12px; }
+    .ofx-bottom {
+        align-items: stretch;
+        flex-direction: column;
+    }
+    .ofx-bottom .btn { width: 100%; }
+}
+
+@media (max-width: 480px) {
+    .ofx-stats { grid-template-columns: repeat(2, minmax(64px, 1fr)); }
+}
+
 /* The create/edit forms are split into two labelled groups so a long form
    reads as two short tasks instead of one wall of inputs. */
 .tx-form-shell {
@@ -1303,8 +1708,7 @@ a.type-list__name:hover {
 }
 
 /* -------------------- Compact dashboard layouts -------------------- */
-.tx-page .dash-header,
-.home-page .dash-header { margin-bottom: 18px; }
+.tx-page .dash-header { margin-bottom: 18px; }
 
 /* Twelve columns give the charts a 2:1 split and let the filter form pack its
    eight controls into one dense row on a wide screen. Everything collapses to
@@ -1370,6 +1774,70 @@ a.type-list__name:hover {
     font-size: 0.7rem;
 }
 
+/* Each currency shows its monthly and yearly figures side by side. The pair
+   is one grid item on Transactions, so multiple currencies stack without
+   squeezing four charts into one row. */
+.chart-pairs {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+}
+
+.chart-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+    min-width: 0;
+}
+
+.chart-pair__item { min-width: 0; }
+
+.chart-pair__label {
+    margin: 0 0 8px;
+    color: var(--color-text-muted);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* Dashboard currency/range controls share the card title line so the charts
+   start higher on the page. Only the active currency's period group shows. */
+.chart-heading-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.chart-heading-row h2 { margin: 0; }
+
+.chart-heading-row__controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.chart-heading-row .chart-tabs { margin: 0; }
+
+.chart-heading-row .chart-tabs__tab,
+.chart-heading-row .chart-range__button {
+    padding: 3px 7px;
+    font-size: 0.65rem;
+}
+
+.chart-heading-row + .card__hint {
+    margin: 0 0 10px;
+}
+
+.chart-period-group { display: inline-flex; min-width: 0; }
+
+.chart-period-group[hidden] { display: none; }
+
 .tx-filters .tx-form {
     grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
     gap: 12px;
@@ -1404,6 +1872,8 @@ a.type-list__name:hover {
        create implicit columns and push the form sideways. */
     .tx-form .form-field--wide,
     .tx-form .form-field--medium { grid-column: 1 / -1; }
+
+    .chart-pair { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 480px) {
