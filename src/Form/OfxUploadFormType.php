@@ -42,7 +42,7 @@ final class OfxUploadFormType extends AbstractType
                 'label' => 'Default operation type',
                 'choices' => $options['operation_types'],
                 'placeholder' => 'Select…',
-                'help' => 'Applied to rows whose operation cannot be inferred; you can change every row during review.',
+                'help' => 'Used when a description does not suggest Pix, Boleto, Débito, etc. Transferência is pre-selected when available; you can still change every row during review.',
                 'attr' => ['class' => 'form-input'],
                 'constraints' => [new NotBlank(message: 'Please choose a default operation type.')],
             ])

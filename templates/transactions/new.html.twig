@@ -41,8 +41,32 @@
                         </div>
                         <div class="form-field form-field--wide">
                             {{ form_label(uploadForm.file, null, {label_attr: {class: 'form-label'}}) }}
-                            {{ form_widget(uploadForm.file) }}
-                            <small class="help-text">.ofx, .qfx or .xml · up to 5 MB · 500 transactions</small>
+                            <div class="file-drop" data-controller="file-drop">
+                                {{ form_widget(uploadForm.file, {attr: {
+                                    class: 'file-drop__input',
+                                    'data-file-drop-target': 'input',
+                                    'data-action': 'change->file-drop#select',
+                                }}) }}
+                                <label
+                                    class="file-drop__zone"
+                                    for="{{ uploadForm.file.vars.id }}"
+                                    data-file-drop-target="zone"
+                                    data-action="dragover->file-drop#dragover dragleave->file-drop#dragleave drop->file-drop#drop"
+                                >
+                                    <span class="file-drop__icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M12 16V4"/>
+                                            <path d="m7 9 5-5 5 5"/>
+                                            <path d="M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+                                        </svg>
+                                    </span>
+                                    <span class="file-drop__copy">
+                                        <strong data-file-drop-target="name">Drop your OFX file here</strong>
+                                        <span>or <span class="file-drop__browse">browse files</span></span>
+                                        <small>.ofx, .qfx or .xml · up to 5 MB · 500 transactions</small>
+                                    </span>
+                                </label>
+                            </div>
                             {{ form_errors(uploadForm.file) }}
                         </div>
                     </div>
@@ -62,7 +86,11 @@
                        field to attach to, so render them once up front. #}
                     {{ form_errors(form) }}
 
-                    <fieldset class="tx-form-section">
+                    <fieldset
+                        class="tx-form-section"
+                        data-controller="operation-type-predictor"
+                        data-operation-type-predictor-rules-value="{{ operationTypeRules|json_encode|e('html_attr') }}"
+                    >
                         <legend>Essential details</legend>
                         <div class="tx-form">
                             <div class="form-field form-field--medium">
@@ -88,7 +116,10 @@
                             </div>
                             <div class="form-field form-field--medium">
                                 {{ form_label(form.operationType, null, {label_attr: {class: 'form-label'}}) }}
-                                {{ form_widget(form.operationType) }}
+                                {{ form_widget(form.operationType, {attr: {
+                                    class: 'form-input',
+                                    'data-operation-type-predictor-target': 'operationType',
+                                }}) }}
                                 {{ form_errors(form.operationType) }}
                             </div>
                             <div class="form-field">
@@ -99,7 +130,11 @@
                             </div>
                             <div class="form-field form-field--wide">
                                 {{ form_label(form.description, null, {label_attr: {class: 'form-label'}}) }}
-                                {{ form_widget(form.description, {attr: {class: 'form-input'}}) }}
+                                {{ form_widget(form.description, {attr: {
+                                    class: 'form-input',
+                                    'data-operation-type-predictor-target': 'description',
+                                    'data-action': 'input->operation-type-predictor#predict',
+                                }}) }}
                                 {{ form_errors(form.description) }}
                             </div>
                         </div>
