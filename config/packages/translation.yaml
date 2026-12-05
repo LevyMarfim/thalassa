@@ -1,4 +1,3 @@
-<<<<<<< ours
 framework:
     default_locale: pt_BR
     enabled_locales: ['pt_BR', 'en']
@@ -6,9 +5,3 @@ framework:
         default_path: '%kernel.project_dir%/translations'
         fallbacks: ['en']
         providers:
-=======
-# yaml-language-server: $schema=../schema.json
-translation:
-    default_path: '%kernel.project_dir%/translations'
-    providers:
->>>>>>> theirs

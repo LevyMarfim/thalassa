@@ -18,12 +18,7 @@ security:
             security: false
         main:
             lazy: true
-<<<<<<< ours
             provider: app_user_provider
-=======
-            provider: users_in_memory
-            user_checker_on_refresh: true
->>>>>>> theirs
 
             form_login:
                 login_path: app_login
@@ -38,7 +33,6 @@ security:
 
     # Note: Only the *first* matching rule is applied
     access_control:
-<<<<<<< ours
         - { path: ^/healthz, roles: PUBLIC_ACCESS }
         - { path: ^/login, roles: PUBLIC_ACCESS }
         - { path: ^/register, roles: PUBLIC_ACCESS }
@@ -55,7 +49,3 @@ when@test:
                 cost: 4 # Lowest possible value for bcrypt
                 time_cost: 3 # Lowest possible value for argon
                 memory_cost: 10 # Lowest possible value for argon
-=======
-        # - { path: ^/admin, roles: ROLE_ADMIN }
-        # - { path: ^/profile, roles: ROLE_USER }
->>>>>>> theirs
