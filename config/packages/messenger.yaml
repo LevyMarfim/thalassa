@@ -1,20 +1,28 @@
 <<<<<<< ours
+<<<<<<< ours
 framework:
     messenger:
         failure_transport: failed
+=======
+# yaml-language-server: $schema=../schema.json
+messenger:
+    failure_transport: failed
+>>>>>>> theirs
 
-        transports:
-            # https://symfony.com/doc/current/messenger.html#transport-configuration
-            async:
-                dsn: '%env(MESSENGER_TRANSPORT_DSN)%'
-                retry_strategy:
-                    max_retries: 3
-                    multiplier: 2
-            failed: 'doctrine://default?queue_name=failed'
-            # sync: 'sync://'
+    transports:
+        # https://symfony.com/doc/current/messenger.html#transport-configuration
+        async: '%env(MESSENGER_TRANSPORT_DSN)%'
+        failed:
+            dsn: 'doctrine://default?queue_name=failed'
+            sign: true
+        # sync: 'sync://'
 
-        default_bus: messenger.bus.default
+    routing:
+        Symfony\Component\Mailer\Messenger\SendEmailMessage: async
+        Symfony\Component\Notifier\Message\ChatMessage: async
+        Symfony\Component\Notifier\Message\SmsMessage: async
 
+<<<<<<< ours
         buses:
             messenger.bus.default: []
 
@@ -49,4 +57,8 @@ messenger:
 #            # replace with your transport name here (e.g., my_transport: 'in-memory://')
 #            # For more Messenger testing tools, see https://github.com/zenstruck/messenger-test
 #            async: 'in-memory://'
+>>>>>>> theirs
+=======
+        # Route your messages to the transports
+        # 'App\Message\YourMessage': async
 >>>>>>> theirs

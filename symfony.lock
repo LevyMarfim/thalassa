@@ -324,8 +324,8 @@
         "recipe": {
             "repo": "github.com/symfony/recipes",
             "branch": "main",
-            "version": "1.0",
-            "ref": "b9e6cc8e7b6069d0e8a816665809a423864eb4dd"
+            "version": "1.4",
+            "ref": "05459a8ffc76bcd01a7c7dd9a3c95df2b3841bd5"
         },
         "files": [
             "config/packages/messenger.yaml"
