@@ -1821,8 +1821,8 @@ final class TransactionControllerTest extends WebTestCase
         $transaction = new Transaction();
         $transaction->setUser($owner);
         $transaction->setAccount($account);
-        $transaction->setMovement(new \DateTime('2026-10-15'));
-        $transaction->setLiquidation(new \DateTime('2026-10-17'));
+        $transaction->setMovement(new \DateTimeImmutable('2026-10-15'));
+        $transaction->setLiquidation(new \DateTimeImmutable('2026-10-17'));
         $transaction->setOperation($operation);
         $transaction->setOperationType($operationType);
         $transaction->setTicker($ticker);
@@ -1877,8 +1877,8 @@ final class TransactionControllerTest extends WebTestCase
         $transaction = new Transaction();
         $transaction->setUser($user);
         $transaction->setAccount($account);
-        $transaction->setMovement(new \DateTime($movement));
-        $transaction->setLiquidation(new \DateTime('2026-10-17'));
+        $transaction->setMovement(new \DateTimeImmutable($movement));
+        $transaction->setLiquidation(new \DateTimeImmutable('2026-10-17'));
         $transaction->setOperation($operation);
         $transaction->setOperationType($operationType);
         $transaction->setTicker($ticker);

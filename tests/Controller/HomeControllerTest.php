@@ -782,8 +782,8 @@ final class HomeControllerTest extends WebTestCase
             $transaction->setAccount($account);
             $transaction->setOperationType($operationType);
             $transaction->setOperation($operation);
-            $transaction->setMovement(new \DateTime($date));
-            $transaction->setLiquidation(new \DateTime($date));
+            $transaction->setMovement(new \DateTimeImmutable($date));
+            $transaction->setLiquidation(new \DateTimeImmutable($date));
             $transaction->setDescription(sprintf('Chart %s', $date));
             $transaction->setTotalPrice($amount);
             $em->persist($transaction);
@@ -844,8 +844,8 @@ final class HomeControllerTest extends WebTestCase
         $transaction->setAccount($account);
         $transaction->setOperationType($operationType);
         $transaction->setOperation($operation);
-        $transaction->setMovement(new \DateTime('2026-10-15'));
-        $transaction->setLiquidation(new \DateTime('2026-10-17'));
+        $transaction->setMovement(new \DateTimeImmutable('2026-10-15'));
+        $transaction->setLiquidation(new \DateTimeImmutable('2026-10-17'));
         $transaction->setDescription($description);
         $transaction->setTotalPrice($totalPrice);
 

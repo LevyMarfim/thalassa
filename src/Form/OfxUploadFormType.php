@@ -8,6 +8,7 @@ use App\Dto\OfxUpload;
 use App\Entity\Account;
 use App\Entity\User;
 use App\Repository\AccountRepository;
+use SortDirection;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -31,7 +32,7 @@ final class OfxUploadFormType extends AbstractType
                 'placeholder' => 'Select…',
                 'attr' => ['class' => 'form-input'],
                 'query_builder' => static function (AccountRepository $repository) use ($user) {
-                    $qb = $repository->createQueryBuilder('a')->orderBy('a.name', 'ASC');
+                    $qb = $repository->createQueryBuilder('a')->orderBy('a.name', SortDirection::Ascending);
                     $qb->andWhere('a.user = :user')->setParameter('user', $user);
 
                     return $qb;

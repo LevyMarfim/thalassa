@@ -39,6 +39,7 @@ final class OfxLineType extends AbstractType
                 'widget' => 'single_text',
                 'html5' => false,
                 'format' => 'dd/MM/yyyy',
+                'input' => 'datetime_immutable',
                 'invalid_message' => 'Please enter the movement date as dd/mm/yyyy.',
                 'attr' => [
                     'class' => 'form-input',
@@ -53,6 +54,7 @@ final class OfxLineType extends AbstractType
                 'widget' => 'single_text',
                 'html5' => false,
                 'format' => 'dd/MM/yyyy',
+                'input' => 'datetime_immutable',
                 'invalid_message' => 'Please enter the liquidation date as dd/mm/yyyy.',
                 'attr' => [
                     'class' => 'form-input',

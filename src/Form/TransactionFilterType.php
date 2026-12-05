@@ -11,6 +11,7 @@ use App\Entity\User;
 use App\Enum\OperationEnum;
 use App\Repository\AccountRepository;
 use App\Repository\OperationTypeRepository;
+use SortDirection;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -45,7 +46,7 @@ final class TransactionFilterType extends AbstractType
                     return $repository->createQueryBuilder('a')
                         ->andWhere('a.user = :user')
                         ->setParameter('user', $user)
-                        ->orderBy('a.name', 'ASC');
+                        ->orderBy('a.name', SortDirection::Ascending);
                 },
             ])
             ->add('operation', EnumType::class, [
@@ -66,8 +67,8 @@ final class TransactionFilterType extends AbstractType
                 // Match the create form: insertion order is not a useful order.
                 'query_builder' => static fn (OperationTypeRepository $repository) => $repository
                     ->createQueryBuilder('o')
-                    ->orderBy('LOWER(o.type)', 'ASC')
-                    ->addOrderBy('o.type', 'ASC'),
+                    ->orderBy('LOWER(o.type)', SortDirection::Ascending)
+                    ->addOrderBy('o.type', SortDirection::Ascending),
             ])
             ->add('ticker', EntityType::class, [
                 'class' => Ticker::class,

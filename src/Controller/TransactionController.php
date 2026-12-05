@@ -28,6 +28,7 @@ use App\Repository\TickerRepository;
 use App\Repository\TransactionRepository;
 use App\Transaction\OperationTypePredictor;
 use Doctrine\ORM\EntityManagerInterface;
+use SortDirection;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -434,8 +435,8 @@ final class TransactionController extends AbstractController
     private function operationTypeChoices(OperationTypeRepository $repository): array
     {
         $types = $repository->createQueryBuilder('o')
-            ->orderBy('LOWER(o.type)', 'ASC')
-            ->addOrderBy('o.type', 'ASC')
+            ->orderBy('LOWER(o.type)', SortDirection::Ascending)
+            ->addOrderBy('o.type', SortDirection::Ascending)
             ->getQuery()
             ->getResult();
 

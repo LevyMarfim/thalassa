@@ -11,6 +11,7 @@ use App\Enum\OperationEnum;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /**
  * @extends ServiceEntityRepository<Transaction>
@@ -99,11 +100,11 @@ class TransactionRepository extends ServiceEntityRepository
         $direction = \in_array($sort, [
             TransactionFilter::SORT_MOVEMENT_ASC,
             TransactionFilter::SORT_TOTAL_ASC,
-        ], true) ? 'ASC' : 'DESC';
+        ], true) ? SortDirection::Ascending : SortDirection::Descending;
 
         if (TransactionFilter::SORT_TOTAL_DESC === $sort || TransactionFilter::SORT_TOTAL_ASC === $sort) {
             $qb->orderBy('t.totalPrice', $direction)
-                ->addOrderBy('t.movement', 'DESC');
+                ->addOrderBy('t.movement', SortDirection::Descending);
         } else {
             $qb->orderBy('t.movement', $direction);
         }

@@ -12,6 +12,7 @@ use App\Enum\MarketEnum;
 use App\Enum\OperationEnum;
 use App\Repository\AccountRepository;
 use App\Repository\OperationTypeRepository;
+use SortDirection;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\DateType;
@@ -43,7 +44,7 @@ final class TransactionFormType extends AbstractType
                 // Scoped to the owner: an unscoped EntityType would list every
                 // user's accounts in this dropdown.
                 'query_builder' => static function (AccountRepository $repository) use ($user) {
-                    $qb = $repository->createQueryBuilder('a')->orderBy('a.name', 'ASC');
+                    $qb = $repository->createQueryBuilder('a')->orderBy('a.name', SortDirection::Ascending);
                     if ($user instanceof User) {
                         $qb->andWhere('a.user = :user')->setParameter('user', $user);
                     }
@@ -65,6 +66,7 @@ final class TransactionFormType extends AbstractType
                 'widget' => 'single_text',
                 'html5' => false,
                 'format' => 'dd/MM/yyyy',
+                'input' => 'datetime_immutable',
                 'invalid_message' => 'Please enter the movement date as dd/mm/yyyy (e.g. 25/10/2026).',
                 'attr' => [
                     'class' => 'form-input',
@@ -84,6 +86,7 @@ final class TransactionFormType extends AbstractType
                 'widget' => 'single_text',
                 'html5' => false,
                 'format' => 'dd/MM/yyyy',
+                'input' => 'datetime_immutable',
                 // On the create form the field may be left blank: a PRE_SUBMIT
                 // listener below copies the movement date into it, so it is not
                 // required in the browser or in validation.
@@ -117,8 +120,8 @@ final class TransactionFormType extends AbstractType
                 // natural even when names mix upper- and lower-case.
                 'query_builder' => static fn (OperationTypeRepository $repository) => $repository
                     ->createQueryBuilder('o')
-                    ->orderBy('LOWER(o.type)', 'ASC')
-                    ->addOrderBy('o.type', 'ASC'),
+                    ->orderBy('LOWER(o.type)', SortDirection::Ascending)
+                    ->addOrderBy('o.type', SortDirection::Ascending),
                 'constraints' => [new NotBlank(message: 'Please choose an operation type.')],
             ])
             ->add('ticker', EntityType::class, [

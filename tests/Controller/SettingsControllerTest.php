@@ -816,8 +816,8 @@ final class SettingsControllerTest extends WebTestCase
         $transaction->setAccount($account);
         $transaction->setOperationType($type);
         $transaction->setOperation(OperationEnum::CREDIT);
-        $transaction->setMovement(new \DateTime('2026-10-15'));
-        $transaction->setLiquidation(new \DateTime('2026-10-17'));
+        $transaction->setMovement(new \DateTimeImmutable('2026-10-15'));
+        $transaction->setLiquidation(new \DateTimeImmutable('2026-10-17'));
         $transaction->setDescription(sprintf('TX%s', strtoupper(substr(uniqid(), -6))));
         $transaction->setTotalPrice(10.00);
 

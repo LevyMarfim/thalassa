@@ -149,8 +149,8 @@ final class DashboardLayoutTest extends WebTestCase
         $transaction->setOperationType($operationType);
         $transaction->setTicker($ticker);
         $transaction->setOperation(OperationEnum::CREDIT);
-        $transaction->setMovement(new \DateTime('2026-10-15'));
-        $transaction->setLiquidation(new \DateTime('2026-10-17'));
+        $transaction->setMovement(new \DateTimeImmutable('2026-10-15'));
+        $transaction->setLiquidation(new \DateTimeImmutable('2026-10-17'));
         $transaction->setDescription('Layout '.$suffix);
         $transaction->setTotalPrice(10.00);
 
