@@ -1,20 +1,23 @@
 # syntax=docker/dockerfile:1
-# Bleeding edge: PHP 8.5 + FrankenPHP 1 on Debian bookworm.
-ARG PHP_VERSION=8.5
+# Bleeding edge: PHP 8.6 + FrankenPHP 1 on Debian trixie.
+ARG PHP_VERSION=8.6
 ARG FRANKENPHP_VERSION=1
 ARG COMPOSER_VERSION=2
 
 FROM composer:${COMPOSER_VERSION} AS composer
 
-FROM dunglas/frankenphp:${FRANKENPHP_VERSION}-php${PHP_VERSION}-trixiema AS app
+FROM dunglas/frankenphp:${FRANKENPHP_VERSION}-php${PHP_VERSION}-trixie AS app
 
 WORKDIR /app
 
 # pdo_pgsql: Postgres / intl: pt_BR + en_US money/date formatting
 # opcache + apcu: prod cache / pcntl: messenger:consume / zip: composer
+# APCu 5.1.28 does not build on PHP 8.6. Pin the 5.1.29 release commit until
+# the tag exists; see https://github.com/krakjoe/apcu/issues/634.
 RUN install-php-extensions \
-    apcu \
+    krakjoe/apcu@66300e28647c16fef7672a5add532f4262b23a75 \
     intl \
+    mbstring \
     opcache \
     pcntl \
     pdo_pgsql \

@@ -4,7 +4,7 @@ services:
     build:
       context: .
       args:
-        PHP_VERSION: ${PHP_VERSION:-8.5}
+        PHP_VERSION: ${PHP_VERSION:-8.6}
         FRANKENPHP_VERSION: ${FRANKENPHP_VERSION:-1}
     environment:
       SERVER_NAME: ${SERVER_NAME:-:80}

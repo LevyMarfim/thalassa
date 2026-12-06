@@ -21,11 +21,11 @@ final class OperationTypePredictor
      */
     private const RULES = [
         ['type' => 'Pix', 'keywords' => ['pix']],
+        ['type' => 'Depósito', 'keywords' => ['deposito']],
         ['type' => 'Boleto', 'keywords' => ['boleto']],
         ['type' => 'Cartão de débito', 'keywords' => ['debito']],
         ['type' => 'Cartão de crédito', 'keywords' => ['credito']],
         ['type' => 'Criptomoeda', 'keywords' => ['cripto', 'criptomoeda', 'bitcoin', 'ethereum']],
-        ['type' => 'Depósito', 'keywords' => ['deposito']],
         ['type' => 'Transferência', 'keywords' => ['transferencia', 'ted', 'doc']],
         ['type' => 'Dividendo', 'keywords' => ['dividendo']],
         ['type' => 'Salário', 'keywords' => ['salario']],
@@ -41,6 +41,7 @@ final class OperationTypePredictor
         ['type' => 'Pagamento', 'keywords' => ['pagamento']],
         ['type' => 'Compra', 'keywords' => ['compra']],
         ['type' => 'Venda', 'keywords' => ['venda']],
+        ['type' => 'Fatura cartão de crédito', 'keywords' => ['fatura']],
     ];
 
     /**
