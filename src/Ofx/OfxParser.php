@@ -141,6 +141,16 @@ final readonly class OfxParser
                 continue;
             }
 
+            if ('BAL' === $tag) {
+                $lines[] = $this->parseBalanceLine($child, $defaultOperationTypeName);
+                continue;
+            }
+
+            if ('BALLIST' === $tag) {
+                $this->walk($child, $defaultOperationTypeName, $lines, $unmapped, false);
+                continue;
+            }
+
             if (isset(self::ALIASES[$tag]) || isset(self::INVESTMENT_KINDS[$tag])) {
                 $lines[] = $this->parseInvestmentLine($child, $tag, $defaultOperationTypeName);
                 continue;
@@ -171,7 +181,7 @@ final readonly class OfxParser
     private function collectUnmapped(\DOMElement $list, array &$unmapped): void
     {
         $known = array_merge(
-            ['DTSTART', 'DTEND', 'INVBANKTRAN'],
+            ['BAL', 'BALLIST', 'DTSTART', 'DTEND', 'INVBANKTRAN'],
             array_keys(self::INVESTMENT_KINDS),
             array_keys(self::ALIASES),
         );
@@ -217,6 +227,47 @@ final readonly class OfxParser
         if (null !== $check && ctype_digit($check)) {
             $line->invoice = (int) $check;
         }
+
+        return $line;
+    }
+
+    /**
+     * A balance is not a transaction in OFX, but brokers use <BAL> entries for
+     * amounts the user still wants in the ledger, such as net earnings. Each
+     * entry becomes a review row so nothing is dropped silently.
+     */
+    private function parseBalanceLine(\DOMElement $element, string $defaultOperationTypeName): OfxLine
+    {
+        $name = $this->childText($element, 'NAME');
+        $description = $this->childText($element, 'DESC');
+        $balanceType = strtoupper($this->childText($element, 'BALTYPE') ?? '');
+        $value = $this->parseNumber($this->childText($element, 'VALUE'));
+        $date = $this->parseDate($this->childText($element, 'DTASOF'));
+
+        $line = new OfxLine();
+        $line->sourceKind = 'OFX balance';
+        $line->movement = $date;
+        $line->liquidation = $date;
+        $line->operationTypeName = $defaultOperationTypeName;
+
+        $label = $name ?? 'OFX balance';
+        if (null !== $description && $description !== $name && !str_contains($label, $description)) {
+            $label .= sprintf(' — %s', $description);
+        }
+        $line->description = $label;
+
+        // A percentage is not money. Some Brazilian brokers label monetary
+        // balances as NUMBER, so NUMBER and DOLLAR both carry an amount.
+        if ('PERCENT' === $balanceType) {
+            return $line;
+        }
+
+        $line->totalPrice = null !== $value ? abs($value) : null;
+        $line->operation = match (true) {
+            null === $value || 0.0 === $value => null,
+            $value < 0 => OperationEnum::DEBIT,
+            default => OperationEnum::CREDIT,
+        };
 
         return $line;
     }
