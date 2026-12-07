@@ -49,6 +49,17 @@ final class OfxImportTest extends WebTestCase
         );
         self::assertCount(1, $crawler->filter('input[name="ofx_upload_form[file]"][type="file"]'));
 
+        // The file input is visually replaced by a drop zone; the zone label
+        // keeps it clickable and keyboard-reachable without JavaScript.
+        $drop = $crawler->filter('.file-drop[data-controller="file-drop"]');
+        self::assertCount(1, $drop);
+        self::assertCount(1, $drop->filter('input[type="file"].file-drop__input'));
+        self::assertSame(
+            $drop->filter('input[type="file"]')->attr('id'),
+            $drop->filter('label.file-drop__zone')->attr('for'),
+        );
+        self::assertStringContainsString('browse files', $drop->filter('.file-drop__zone')->text());
+
         $token = $this->upload(
             $client,
             $data['account'],
@@ -73,6 +84,48 @@ final class OfxImportTest extends WebTestCase
         self::assertSame(
             'Refund',
             $crawler->filter('input[name="ofx_review_form[lines][1][description]"]')->attr('value'),
+        );
+    }
+
+    public function testOfxUploadPredictsTypesAndUsesTransferenciaAsFallback(): void
+    {
+        $client = static::createClient();
+        $this->createUser($client);
+        $data = $this->seedFixtures();
+
+        $this->createOperationType('Pix '.substr(uniqid(), -8));
+        $this->createOperationType('Boleto '.substr(uniqid(), -8));
+        $transfer = $this->createOperationType('Transferência '.substr(uniqid(), -8));
+
+        $crawler = $client->request('GET', '/transactions/new');
+        self::assertMatchesRegularExpression(
+            '/^transferência\b/iu',
+            $crawler->filter('select[name="ofx_upload_form[operationTypeName]"] option[selected]')->text(),
+        );
+
+        $token = $this->upload(
+            $client,
+            $data['account'],
+            $transfer,
+            $this->bankOfx([
+                ['TRNAMT' => '-10.00', 'DTPOSTED' => '20260315', 'NAME' => 'Pix recebido'],
+                ['TRNAMT' => '-20.00', 'DTPOSTED' => '20260316', 'NAME' => 'Boleto pago'],
+                ['TRNAMT' => '-30.00', 'DTPOSTED' => '20260317', 'NAME' => 'Lançamento sem categoria'],
+            ]),
+        );
+
+        $crawler = $client->request('GET', sprintf('/transactions/ofx/%s/review', $token));
+        self::assertMatchesRegularExpression(
+            '/^pix\b/i',
+            $crawler->filter('select[name="ofx_review_form[lines][0][operationTypeName]"] option[selected]')->text(),
+        );
+        self::assertMatchesRegularExpression(
+            '/^boleto\b/i',
+            $crawler->filter('select[name="ofx_review_form[lines][1][operationTypeName]"] option[selected]')->text(),
+        );
+        self::assertSame(
+            (string) $transfer->getType(),
+            $crawler->filter('select[name="ofx_review_form[lines][2][operationTypeName]"] option[selected]')->text(),
         );
     }
 
@@ -595,6 +648,18 @@ OFX;
         return ['account' => $account, 'operationType' => $operationType, 'ticker' => $ticker];
     }
 
+    private function createOperationType(string $type): OperationType
+    {
+        $em = $this->entityManager();
+        $operationType = new OperationType();
+        $operationType->setType($type);
+        $em->persist($operationType);
+        $em->flush();
+        $em->clear();
+
+        return $operationType;
+    }
+
     private function createTransaction(
         User $user,
         array $fixtures,
@@ -613,8 +678,8 @@ OFX;
         $transaction->setUser($owner);
         $transaction->setAccount($em->getRepository(Account::class)->find($fixtures['account']->getId()) ?? $fixtures['account']);
         $transaction->setOperationType($em->getRepository(OperationType::class)->find($fixtures['operationType']->getId()) ?? $fixtures['operationType']);
-        $transaction->setMovement(new \DateTime($movement));
-        $transaction->setLiquidation(new \DateTime($movement));
+        $transaction->setMovement(new \DateTimeImmutable($movement));
+        $transaction->setLiquidation(new \DateTimeImmutable($movement));
         $transaction->setOperation($operation);
         $transaction->setDescription($description);
         $transaction->setTotalPrice($totalPrice);

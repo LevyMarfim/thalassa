@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=../schema.json
 security:
     # https://symfony.com/doc/current/security.html#registering-the-user-hashing-passwords
     password_hashers:
@@ -13,7 +14,7 @@ security:
     firewalls:
         dev:
             # Ensure dev tools and static assets are always allowed
-            pattern: ^/(_profiler|_wdt|assets|build)/
+            pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
             security: false
         main:
             lazy: true
@@ -26,6 +27,7 @@ security:
 
             logout:
                 path: app_logout
+                enable_csrf: true
 
             # https://symfony.com/doc/current/security/impersonating_user.html
             # switch_user: true

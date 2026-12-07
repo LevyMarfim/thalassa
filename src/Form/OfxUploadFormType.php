@@ -8,6 +8,7 @@ use App\Dto\OfxUpload;
 use App\Entity\Account;
 use App\Entity\User;
 use App\Repository\AccountRepository;
+use SortDirection;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
@@ -31,7 +32,7 @@ final class OfxUploadFormType extends AbstractType
                 'placeholder' => 'Select…',
                 'attr' => ['class' => 'form-input'],
                 'query_builder' => static function (AccountRepository $repository) use ($user) {
-                    $qb = $repository->createQueryBuilder('a')->orderBy('a.name', 'ASC');
+                    $qb = $repository->createQueryBuilder('a')->orderBy('a.name', SortDirection::Ascending);
                     $qb->andWhere('a.user = :user')->setParameter('user', $user);
 
                     return $qb;
@@ -42,7 +43,7 @@ final class OfxUploadFormType extends AbstractType
                 'label' => 'Default operation type',
                 'choices' => $options['operation_types'],
                 'placeholder' => 'Select…',
-                'help' => 'Applied to rows whose operation cannot be inferred; you can change every row during review.',
+                'help' => 'Used when a description does not suggest Pix, Boleto, Débito, etc. Transferência is pre-selected when available; you can still change every row during review.',
                 'attr' => ['class' => 'form-input'],
                 'constraints' => [new NotBlank(message: 'Please choose a default operation type.')],
             ])

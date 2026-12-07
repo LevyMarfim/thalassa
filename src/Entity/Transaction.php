@@ -27,13 +27,13 @@ class Transaction
     #[ORM\JoinColumn(nullable: false)]
     private ?User $user = null;
 
-    #[ORM\Column(type: Types::DATE_MUTABLE)]
+    #[ORM\Column(type: Types::DATE_IMMUTABLE)]
     #[Assert\NotBlank]
-    private ?\DateTime $liquidation = null;
+    private ?\DateTimeImmutable $liquidation = null;
 
-    #[ORM\Column(type: Types::DATE_MUTABLE)]
+    #[ORM\Column(type: Types::DATE_IMMUTABLE)]
     #[Assert\NotBlank]
-    private ?\DateTime $movement = null;
+    private ?\DateTimeImmutable $movement = null;
 
     #[ORM\Column(enumType: OperationEnum::class)]
     #[Assert\NotBlank]
@@ -104,7 +104,7 @@ class Transaction
         return $this;
     }
 
-    public function getLiquidation(): ?\DateTime
+    public function getLiquidation(): ?\DateTimeImmutable
     {
         return $this->liquidation;
     }
@@ -115,19 +115,19 @@ class Transaction
      * to be rejected with a 422 instead of throwing a TypeError -> 500. Every
      * column here is NOT NULL in the database, which is the real guarantee.
      */
-    public function setLiquidation(?\DateTime $liquidation): static
+    public function setLiquidation(?\DateTimeImmutable $liquidation): static
     {
         $this->liquidation = $liquidation;
 
         return $this;
     }
 
-    public function getMovement(): ?\DateTime
+    public function getMovement(): ?\DateTimeImmutable
     {
         return $this->movement;
     }
 
-    public function setMovement(?\DateTime $movement): static
+    public function setMovement(?\DateTimeImmutable $movement): static
     {
         $this->movement = $movement;
 

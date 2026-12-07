@@ -8,6 +8,7 @@ use App\Entity\User;
 use App\Enum\OperationEnum;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
+use SortDirection;
 
 /**
  * @extends ServiceEntityRepository<Account>
@@ -66,13 +67,15 @@ class AccountRepository extends ServiceEntityRepository
                     ->groupBy('a.id')
                     ->addOrderBy(
                         'balance',
-                        AccountFilter::SORT_BALANCE_DESC === $sort ? 'DESC' : 'ASC'
+                        AccountFilter::SORT_BALANCE_DESC === $sort
+                            ? SortDirection::Descending
+                            : SortDirection::Ascending
                     );
             }
         }
 
         // Always break ties by name so the order is stable across requests.
-        return $qb->addOrderBy('a.name', 'ASC')
+        return $qb->addOrderBy('a.name', SortDirection::Ascending)
             ->getQuery()
             ->getResult();
     }

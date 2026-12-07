@@ -557,8 +557,8 @@ final class AccountControllerTest extends WebTestCase
         $transaction = new Transaction();
         $transaction->setUser($user);
         $transaction->setAccount($managed);
-        $transaction->setMovement(new \DateTime('2026-10-15'));
-        $transaction->setLiquidation(new \DateTime('2026-10-17'));
+        $transaction->setMovement(new \DateTimeImmutable('2026-10-15'));
+        $transaction->setLiquidation(new \DateTimeImmutable('2026-10-17'));
         $transaction->setOperation($operation);
         $transaction->setOperationType($operationType);
         $transaction->setDescription(sprintf('TX%s', strtoupper(substr(uniqid(), -6))));

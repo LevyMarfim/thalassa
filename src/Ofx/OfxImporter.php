@@ -119,8 +119,8 @@ final readonly class OfxImporter
             ? $this->tickerRepository->findOneBy(['ticker' => $line->tickerSymbol])
             : null;
 
-        $movement = \DateTime::createFromInterface($line->movement ?? new \DateTimeImmutable());
-        $liquidation = \DateTime::createFromInterface($line->liquidation ?? $line->movement ?? $movement);
+        $movement = \DateTimeImmutable::createFromInterface($line->movement ?? new \DateTimeImmutable());
+        $liquidation = \DateTimeImmutable::createFromInterface($line->liquidation ?? $line->movement ?? $movement);
 
         $transaction = new Transaction();
         $transaction

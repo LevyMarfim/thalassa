@@ -20,12 +20,24 @@ final class SecurityControllerTest extends WebTestCase
         self::assertCount(1, $crawler->filter('form input[name="_csrf_token"][data-controller="csrf-protection"]'));
     }
 
-    public function testAnonymousLogoutRedirectsToLogin(): void
+    public function testGetLogoutDoesNotEndTheSession(): void
     {
         $client = static::createClient();
+        $user = $this->createUser(
+            sprintf('prefetch-%s@example.com', uniqid()),
+            sprintf('prefetch-%s', uniqid()),
+            'very-long-test-password-2',
+        );
+        $client->loginUser($user);
+
+        // Turbo prefetches links on hover, so a GET to the logout path must not
+        // end the session. The route only accepts the form POST.
         $client->request('GET', '/logout');
 
-        self::assertResponseRedirects('/login');
+        self::assertResponseStatusCodeSame(405);
+        self::assertNotNull(
+            static::getContainer()->get(TokenStorageInterface::class)->getToken()
+        );
     }
 
     public function testLoginAndLogoutCycle(): void
@@ -56,7 +68,9 @@ final class SecurityControllerTest extends WebTestCase
         self::assertNotNull($user->getLastAccessAt());
         self::assertTrue($user->isActive());
 
-        $client->request('GET', '/logout');
+        $crawler = $client->followRedirect();
+        $logoutForm = $crawler->filter('form.dash-user__logout-form')->form();
+        $client->submit($logoutForm);
 
         self::assertResponseRedirects();
         self::assertNull(
@@ -82,7 +96,7 @@ final class SecurityControllerTest extends WebTestCase
         );
     }
 
-    private function createUser(string $email, string $username, string $plainPassword): void
+    private function createUser(string $email, string $username, string $plainPassword): User
     {
         $container = static::getContainer();
         $user = new User();
@@ -96,5 +110,7 @@ final class SecurityControllerTest extends WebTestCase
         $entityManager->persist($user);
         $entityManager->flush();
         $entityManager->clear();
+
+        return $user;
     }
 }

@@ -280,6 +280,107 @@ OFX), 'Banco');
         self::assertSame('2026-03-15', $line->movement?->format('Y-m-d'));
     }
 
+    public function testInvestmentBalanceEntriesBecomeEditableRows(): void
+    {
+        $statement = (new OfxParser())->parse($this->ofx(<<<'OFX'
+<INVSTMTMSGSRSV1>
+<INVSTMTTRNRS>
+<INVSTMTRS>
+<CURDEF>BRL</CURDEF>
+<INVTRANLIST>
+<DTSTART>20260101000000</DTSTART>
+<DTEND>20260331235959</DTEND>
+</INVTRANLIST>
+<INVBAL>
+<BALLIST>
+<BAL>
+<NAME>RENDIMENTO LIQUIDO</NAME>
+<DESC>RENDIMENTO LIQUIDO NO PERIODO</DESC>
+<BALTYPE>NUMBER</BALTYPE>
+<VALUE>70.87</VALUE>
+</BAL>
+</BALLIST>
+</INVBAL>
+</INVSTMTRS>
+</INVSTMTTRNRS>
+</INVSTMTMSGSRSV1>
+OFX), 'Rendimento');
+
+        self::assertSame([], $statement->unmappedKinds);
+        self::assertCount(1, $statement->lines);
+
+        $line = $statement->lines[0];
+        self::assertSame('OFX balance', $line->sourceKind);
+        self::assertSame('RENDIMENTO LIQUIDO — RENDIMENTO LIQUIDO NO PERIODO', $line->description);
+        self::assertSame(OperationEnum::CREDIT, $line->operation);
+        self::assertSame(70.87, $line->totalPrice);
+        self::assertNull($line->movement);
+        self::assertNull($line->liquidation);
+        self::assertSame('Rendimento', $line->operationTypeName);
+        self::assertFalse($line->nonCash);
+    }
+
+    public function testBalanceEntriesUseTheirDateAndIgnoreNonMonetaryValues(): void
+    {
+        $statement = (new OfxParser())->parse($this->ofx(<<<'OFX'
+<INVSTMTMSGSRSV1>
+<INVSTMTTRNRS>
+<INVSTMTRS>
+<CURDEF>BRL</CURDEF>
+<INVTRANLIST>
+<DTSTART>20260101000000</DTSTART>
+<DTEND>20260331235959</DTEND>
+</INVTRANLIST>
+<INVBAL>
+<BALLIST>
+<BAL>
+<NAME>IRRF</NAME>
+<BALTYPE>DOLLAR</BALTYPE>
+<VALUE>-12.34</VALUE>
+<DTASOF>20260331</DTASOF>
+</BAL>
+<BAL>
+<NAME>Taxa</NAME>
+<BALTYPE>PERCENT</BALTYPE>
+<VALUE>15</VALUE>
+</BAL>
+</BALLIST>
+</INVBAL>
+</INVSTMTRS>
+</INVSTMTTRNRS>
+</INVSTMTMSGSRSV1>
+OFX), 'Rendimento');
+
+        self::assertCount(2, $statement->lines);
+
+        $tax = $statement->lines[0];
+        self::assertSame('IRRF', $tax->description);
+        self::assertSame(OperationEnum::DEBIT, $tax->operation);
+        self::assertSame(12.34, $tax->totalPrice);
+        self::assertSame('2026-03-31', $tax->movement?->format('Y-m-d'));
+        self::assertSame('2026-03-31', $tax->liquidation?->format('Y-m-d'));
+
+        $percentage = $statement->lines[1];
+        self::assertSame('Taxa', $percentage->description);
+        self::assertNull($percentage->operation);
+        self::assertNull($percentage->totalPrice);
+    }
+
+    public function testBalanceInsideTransactionListIsNotReportedAsUnsupported(): void
+    {
+        $statement = (new OfxParser())->parse($this->investmentOfx(<<<'OFX'
+<BAL>
+<NAME>Saldo</NAME>
+<BALTYPE>DOLLAR</BALTYPE>
+<VALUE>10</VALUE>
+</BAL>
+OFX), 'Banco');
+
+        self::assertSame([], $statement->unmappedKinds);
+        self::assertCount(1, $statement->lines);
+        self::assertSame('OFX balance', $statement->lines[0]->sourceKind);
+    }
+
     public function testLinesAreOrderedByMovementDateOldestFirst(): void
     {
         $statement = (new OfxParser())->parse($this->ofx(<<<'OFX'

@@ -78,7 +78,7 @@ final class DashboardLayoutTest extends WebTestCase
         // Nothing JS-driven toggles the sidebar: the stylesheet does, so a
         // collapsed rail cannot flash or lose its state across navigations.
         self::assertCount(0, $crawler->filter('.dash[data-controller]'));
-        self::assertCount(0, $crawler->filter('.dash-sidebar button'));
+        self::assertCount(0, $crawler->filter('.dash-sidebar button[aria-expanded]'));
         self::assertStringNotContainsString('thalassa:sidebar', $crawler->filter('head')->html());
 
         $sidebar = $crawler->filter('aside.dash-sidebar');
@@ -92,6 +92,15 @@ final class DashboardLayoutTest extends WebTestCase
             $sidebar->filter('.dash-nav__label')->each(static fn (Crawler $label): string => $label->text())
         );
         self::assertCount(1, $sidebar->filter('.dash-user__logout-label'));
+
+        // Logout is a POST form so Turbo's hover prefetch cannot end the session.
+        $logout = $sidebar->filter('form.dash-user__logout-form');
+        self::assertCount(1, $logout);
+        self::assertSame('post', strtolower($logout->attr('method') ?? ''));
+        self::assertSame('/logout', $logout->attr('action'));
+        self::assertCount(1, $logout->filter('input[name="_csrf_token"]'));
+        self::assertCount(1, $logout->filter('button[type="submit"]'));
+        self::assertCount(0, $sidebar->filter('a[href="/logout"]'));
 
         $links = $sidebar->filter('.dash-nav a');
         self::assertCount(4, $links);
@@ -149,8 +158,8 @@ final class DashboardLayoutTest extends WebTestCase
         $transaction->setOperationType($operationType);
         $transaction->setTicker($ticker);
         $transaction->setOperation(OperationEnum::CREDIT);
-        $transaction->setMovement(new \DateTime('2026-10-15'));
-        $transaction->setLiquidation(new \DateTime('2026-10-17'));
+        $transaction->setMovement(new \DateTimeImmutable('2026-10-15'));
+        $transaction->setLiquidation(new \DateTimeImmutable('2026-10-17'));
         $transaction->setDescription('Layout '.$suffix);
         $transaction->setTotalPrice(10.00);
 

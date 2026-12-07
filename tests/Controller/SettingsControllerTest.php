@@ -41,7 +41,7 @@ final class SettingsControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         // The hub holds no forms of its own; it only links into the sections.
-        self::assertCount(0, $crawler->filter('form'));
+        self::assertCount(0, $crawler->filter('main form'));
         self::assertSame(1, $crawler->filter('a[href="/settings/account"]')->count());
         self::assertSame(1, $crawler->filter('a[href="/settings/operation-types"]')->count());
         self::assertSame(1, $crawler->filter('a[href="/settings/tickers"]')->count());
@@ -816,8 +816,8 @@ final class SettingsControllerTest extends WebTestCase
         $transaction->setAccount($account);
         $transaction->setOperationType($type);
         $transaction->setOperation(OperationEnum::CREDIT);
-        $transaction->setMovement(new \DateTime('2026-10-15'));
-        $transaction->setLiquidation(new \DateTime('2026-10-17'));
+        $transaction->setMovement(new \DateTimeImmutable('2026-10-15'));
+        $transaction->setLiquidation(new \DateTimeImmutable('2026-10-17'));
         $transaction->setDescription(sprintf('TX%s', strtoupper(substr(uniqid(), -6))));
         $transaction->setTotalPrice(10.00);
 

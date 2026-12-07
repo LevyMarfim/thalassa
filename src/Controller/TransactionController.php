@@ -26,7 +26,9 @@ use App\Repository\AccountRepository;
 use App\Repository\OperationTypeRepository;
 use App\Repository\TickerRepository;
 use App\Repository\TransactionRepository;
+use App\Transaction\OperationTypePredictor;
 use Doctrine\ORM\EntityManagerInterface;
+use SortDirection;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -124,6 +126,7 @@ final class TransactionController extends AbstractController
         EntityManagerInterface $entityManager,
         AccountRepository $accountRepository,
         OperationTypeRepository $operationTypeRepository,
+        OperationTypePredictor $operationTypePredictor,
     ): Response {
         $user = $this->getUser();
         \assert($user instanceof User);
@@ -160,15 +163,24 @@ final class TransactionController extends AbstractController
         }
 
         // A separate form posts to its own action so the file never travels
-        // through (or competes with) the manual transaction form.
-        $uploadForm = $this->createForm(OfxUploadFormType::class, new OfxUpload($account), [
-            'user' => $user,
-            'operation_types' => $this->operationTypeChoices($operationTypeRepository),
-        ]);
+        // through (or competes with) the manual transaction form. OFX rows fall
+        // back to Transferência when their description does not suggest a type.
+        $operationTypes = $this->operationTypeChoices($operationTypeRepository);
+        $defaultOperationType = $operationTypePredictor->resolveType('Transferência', $operationTypes);
+
+        $uploadForm = $this->createForm(
+            OfxUploadFormType::class,
+            new OfxUpload($account, $defaultOperationType),
+            [
+                'user' => $user,
+                'operation_types' => $operationTypes,
+            ],
+        );
 
         return $this->render('transactions/new.html.twig', [
             'form' => $form,
             'uploadForm' => $uploadForm,
+            'operationTypeRules' => $operationTypePredictor->rulesFor($operationTypes),
             // Carries the incoming account filter through the "Back" link so
             // leaving the form returns to the same filtered list.
             'filteredAccount' => $account,
@@ -188,6 +200,7 @@ final class TransactionController extends AbstractController
         OfxParser $parser,
         OfxDraftStore $draftStore,
         OfxDuplicateDetector $duplicateDetector,
+        OperationTypePredictor $operationTypePredictor,
     ): Response {
         $user = $this->getUser();
         \assert($user instanceof User);
@@ -197,10 +210,11 @@ final class TransactionController extends AbstractController
             $account = $this->resolveAccount($request, $accountRepository, $user);
         }
 
+        $operationTypes = $this->operationTypeChoices($operationTypeRepository);
         $upload = new OfxUpload($account);
         $form = $this->createForm(OfxUploadFormType::class, $upload, [
             'user' => $user,
-            'operation_types' => $this->operationTypeChoices($operationTypeRepository),
+            'operation_types' => $operationTypes,
         ]);
         $form->handleRequest($request);
 
@@ -230,10 +244,18 @@ final class TransactionController extends AbstractController
                 throw new InvalidOfxFile('No transactions were found in this OFX statement.');
             }
 
-            // Only symbols already in the ledger are attached. An unknown
-            // ticker stays available in the description for the user to read,
-            // but never creates a new ticker behind their back.
+            // Suggest the operation type from the description. The upload
+            // form's type is only the fallback; every row remains editable and
+            // needs an explicit Approve/Skip decision before it is written.
             foreach ($statement->lines as $line) {
+                $line->operationTypeName = $operationTypePredictor->predict(
+                    (string) $line->description,
+                    $operationTypes,
+                ) ?? (string) $upload->operationTypeName;
+
+                // Only symbols already in the ledger are attached. An unknown
+                // ticker stays available in the description for the user to
+                // read, but never creates a new ticker behind their back.
                 if (null === $line->tickerSymbol || '' === $line->tickerSymbol) {
                     continue;
                 }
@@ -413,8 +435,8 @@ final class TransactionController extends AbstractController
     private function operationTypeChoices(OperationTypeRepository $repository): array
     {
         $types = $repository->createQueryBuilder('o')
-            ->orderBy('LOWER(o.type)', 'ASC')
-            ->addOrderBy('o.type', 'ASC')
+            ->orderBy('LOWER(o.type)', SortDirection::Ascending)
+            ->addOrderBy('o.type', SortDirection::Ascending)
             ->getQuery()
             ->getResult();
 

@@ -791,6 +791,47 @@ final class TransactionControllerTest extends WebTestCase
         self::assertSelectorTextContains('.tx-form-section--optional legend', 'Optional details');
     }
 
+    public function testNewPageWiresTheDropZoneAndDescriptionPrediction(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+        $this->seedTransactionData();
+
+        $crawler = $client->request('GET', '/transactions/new');
+
+        // The native file input stays in the form; the drop zone is its label,
+        // so browsing and dropping end up submitting the same field.
+        $drop = $crawler->filter('.file-drop[data-controller="file-drop"]');
+        self::assertCount(1, $drop);
+        $input = $drop->filter('input[type="file"].file-drop__input');
+        self::assertCount(1, $input);
+        self::assertSame(
+            $input->attr('id'),
+            $drop->filter('label.file-drop__zone')->attr('for'),
+        );
+        self::assertCount(1, $drop->filter('label.file-drop__zone [data-file-drop-target="name"]'));
+
+        // The manual form and the OFX import share the same keyword rules. A
+        // Pix type is created first so the rules cannot be empty just because
+        // this shared test database happens to have no matching type yet.
+        $this->createOperationType('Pix '.substr(uniqid(), -8));
+
+        $crawler = $client->request('GET', '/transactions/new');
+        $predictor = $crawler->filter('fieldset[data-controller="operation-type-predictor"]');
+        self::assertCount(1, $predictor);
+        $rules = json_decode((string) $predictor->attr('data-operation-type-predictor-rules-value'), true);
+        self::assertIsArray($rules);
+        self::assertNotEmpty(array_filter(
+            array_column($rules, 'type'),
+            static fn (string $type): bool => 0 === stripos($type, 'pix'),
+        ));
+
+        $description = $predictor->filter('input[name="transaction_form[description]"]');
+        self::assertSame('description', $description->attr('data-operation-type-predictor-target'));
+        self::assertStringContainsString('operation-type-predictor#predict', (string) $description->attr('data-action'));
+        self::assertCount(1, $predictor->filter('select[name="transaction_form[operationType]"][data-operation-type-predictor-target="operationType"]'));
+    }
+
     public function testNewTransactionListsOperationTypesAlphabetically(): void
     {
         $client = static::createClient();
@@ -1702,6 +1743,18 @@ final class TransactionControllerTest extends WebTestCase
         return sprintf('%s %s', $prefix, uniqid());
     }
 
+    private function createOperationType(string $type): OperationType
+    {
+        $em = $this->entityManager();
+        $operationType = new OperationType();
+        $operationType->setType($type);
+        $em->persist($operationType);
+        $em->flush();
+        $em->clear();
+
+        return $operationType;
+    }
+
     /**
      * Seeds the shared operation type + ticker that transactions point at.
      *
@@ -1768,8 +1821,8 @@ final class TransactionControllerTest extends WebTestCase
         $transaction = new Transaction();
         $transaction->setUser($owner);
         $transaction->setAccount($account);
-        $transaction->setMovement(new \DateTime('2026-10-15'));
-        $transaction->setLiquidation(new \DateTime('2026-10-17'));
+        $transaction->setMovement(new \DateTimeImmutable('2026-10-15'));
+        $transaction->setLiquidation(new \DateTimeImmutable('2026-10-17'));
         $transaction->setOperation($operation);
         $transaction->setOperationType($operationType);
         $transaction->setTicker($ticker);
@@ -1824,8 +1877,8 @@ final class TransactionControllerTest extends WebTestCase
         $transaction = new Transaction();
         $transaction->setUser($user);
         $transaction->setAccount($account);
-        $transaction->setMovement(new \DateTime($movement));
-        $transaction->setLiquidation(new \DateTime('2026-10-17'));
+        $transaction->setMovement(new \DateTimeImmutable($movement));
+        $transaction->setLiquidation(new \DateTimeImmutable('2026-10-17'));
         $transaction->setOperation($operation);
         $transaction->setOperationType($operationType);
         $transaction->setTicker($ticker);
