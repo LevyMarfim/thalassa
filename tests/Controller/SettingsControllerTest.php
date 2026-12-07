@@ -41,7 +41,7 @@ final class SettingsControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         // The hub holds no forms of its own; it only links into the sections.
-        self::assertCount(0, $crawler->filter('form'));
+        self::assertCount(0, $crawler->filter('main form'));
         self::assertSame(1, $crawler->filter('a[href="/settings/account"]')->count());
         self::assertSame(1, $crawler->filter('a[href="/settings/operation-types"]')->count());
         self::assertSame(1, $crawler->filter('a[href="/settings/tickers"]')->count());

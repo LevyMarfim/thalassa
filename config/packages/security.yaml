@@ -27,6 +27,7 @@ security:
 
             logout:
                 path: app_logout
+                enable_csrf: true
 
             # https://symfony.com/doc/current/security/impersonating_user.html
             # switch_user: true

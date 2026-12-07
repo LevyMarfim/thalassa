@@ -146,10 +146,20 @@ span.dash-nav__item { cursor: default; }
     text-overflow: ellipsis;
 }
 
+.dash-user__logout-form {
+    display: inline-flex;
+    margin: 0;
+}
+
 .dash-user__logout {
+    font: inherit;
     font-size: 0.78rem;
     color: var(--color-sidebar-muted);
     text-decoration: none;
+    background: none;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
 }
 
 .dash-user__logout:hover { color: #fff; text-decoration: underline; }

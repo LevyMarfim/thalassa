@@ -20,7 +20,8 @@ final class SecurityController extends AbstractController
     }
 
     // Intercepted by the firewall's logout listener; never executed.
-    #[Route('/logout', name: 'app_logout')]
+    // POST only: a prefetch or a plain link must not end the session.
+    #[Route('/logout', name: 'app_logout', methods: ['POST'])]
     public function logout(): void
     {
         throw new \LogicException('This should never be reached.');
