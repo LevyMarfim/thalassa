@@ -1,7 +1,7 @@
 {# templates/security/login.html.twig #}
 {% extends 'base.html.twig' %}
 
-{% block title %}Sign in to FinFlow{% endblock %}
+{% block title %}Sign in to Thalassa{% endblock %}
 
 {% block stylesheets %}
     {{ parent() }}
@@ -15,13 +15,14 @@
 
         <aside class="auth-aside" aria-hidden="true">
             <div class="auth-aside__brand">
-                <span class="auth-aside__logo">{{ include('components/_logo.svg') }}</span>
-                <span class="auth-aside__name">FinFlow</span>
+                {# <span class="auth-aside__logo">{{ include('components/_logo.svg') }}</span> #}
+                <img class="auth-aside__logo" src="{{ asset('img/vector/icon-white.svg')}}">
+                <span class="auth-aside__name">Thalassa</span>
             </div>
 
             <div class="auth-aside__content">
                 <h2>Welcome back</h2>
-                <p>Your money in BRL and USD, all in one place — pick up right where you left off.</p>
+                <p>Your home library, all in one place — pick up right where you left off.</p>
 
                 <ul class="auth-aside__list">
                     <li>
@@ -45,14 +46,14 @@
                 </ul>
             </div>
 
-            <p class="auth-aside__footnote">© {{ "now"|date("Y") }} FinFlow. All rights reserved.</p>
+            <p class="auth-aside__footnote">© {{ "now"|date("Y") }} Thalassa. All rights reserved.</p>
         </aside>
 
         <main class="auth-main">
             <div class="auth-card">
                 <header class="auth-card__header">
                     <h1>Welcome back</h1>
-                    <p>Sign in to your FinFlow account.</p>
+                    <p>Sign in to your Thalassa account.</p>
                 </header>
 
                 {% if error %}
@@ -93,7 +94,7 @@
                 </form>
 
                 <p class="auth-card__footer">
-                    New to FinFlow?
+                    New to Thalassa?
                     <a href="{{ path('app_register') }}">Create an account</a>
                 </p>
             </div>
