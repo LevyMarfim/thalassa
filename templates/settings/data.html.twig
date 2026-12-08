@@ -82,5 +82,71 @@
                     <button type="submit" class="btn btn--primary btn--block">Import and replace</button>
                 {{ form_end(importForm) }}
             </section>
+
+            {% if is_granted('ROLE_ADMIN') %}
+                <section class="card" aria-labelledby="database-export-heading">
+                    <h2 id="database-export-heading">Database dump</h2>
+                    <p class="help-text">
+                        Download a SQL dump of every table and user. The file contains
+                        all accounts, transactions and password hashes.
+                    </p>
+
+                    <a class="btn btn--primary btn--block" href="{{ path('app_settings_data_database_export') }}" data-turbo="false">Download database dump</a>
+                </section>
+
+                <section class="card" aria-labelledby="database-restore-heading">
+                    <h2 id="database-restore-heading">Restore database</h2>
+                    <p class="help-text">
+                        Restoring a dump replaces the entire database, including every
+                        user. Only restore a file you trust.
+                    </p>
+
+                    {{ form_start(databaseDumpForm, {
+                        attr: {class: 'settings-form', novalidate: 'novalidate'},
+                        action: path('app_settings_data_database_restore'),
+                    }) }}
+                        {{ form_errors(databaseDumpForm) }}
+
+                        <div class="form-field">
+                            {{ form_label(databaseDumpForm.file, null, {label_attr: {class: 'form-label'}}) }}
+                            <div class="file-drop" data-controller="file-drop">
+                                {{ form_widget(databaseDumpForm.file, {attr: {
+                                    class: 'file-drop__input',
+                                    'data-file-drop-target': 'input',
+                                    'data-action': 'change->file-drop#select',
+                                }}) }}
+                                <label
+                                    class="file-drop__zone"
+                                    for="{{ databaseDumpForm.file.vars.id }}"
+                                    data-file-drop-target="zone"
+                                    data-action="dragover->file-drop#dragover dragleave->file-drop#dragleave drop->file-drop#drop"
+                                >
+                                    <span class="file-drop__icon" aria-hidden="true">
+                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="M12 16V4"/>
+                                            <path d="m7 9 5-5 5 5"/>
+                                            <path d="M5 16v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/>
+                                        </svg>
+                                    </span>
+                                    <span class="file-drop__copy">
+                                        <strong data-file-drop-target="name">Drop your SQL dump here</strong>
+                                        <span>or <span class="file-drop__browse">browse files</span></span>
+                                        <small>SQL · up to 64 MB</small>
+                                    </span>
+                                </label>
+                            </div>
+                            {{ form_errors(databaseDumpForm.file) }}
+                        </div>
+
+                        <div class="form-field">
+                            {{ form_label(databaseDumpForm.confirm, null, {label_attr: {class: 'form-label'}}) }}
+                            {{ form_widget(databaseDumpForm.confirm) }}
+                            {{ form_errors(databaseDumpForm.confirm) }}
+                        </div>
+
+                        <button type="submit" class="btn btn--ghost btn--block">Restore database</button>
+                    {{ form_end(databaseDumpForm) }}
+                </section>
+            {% endif %}
         </div>
 {% endblock %}

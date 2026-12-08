@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controller\Settings;
 
+use App\Backup\DatabaseDump;
+use App\Dto\DatabaseDumpImport;
 use App\Dto\UserDataImport;
 use App\Entity\User;
+use App\Form\DatabaseDumpImportFormType;
 use App\Form\UserDataImportFormType;
 use App\Repository\AccountRepository;
 use App\Repository\TransactionRepository;
@@ -13,19 +16,25 @@ use App\Transfer\InvalidUserDataFile;
 use App\Transfer\UserDataExporter;
 use App\Transfer\UserDataImporter;
 use Doctrine\ORM\EntityManagerInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\Form\FormInterface;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
- * Export and import of a user's own data. The export is a JSON file; the import
- * replaces the user's accounts and transactions and restores the profile that
- * the file carries.
+ * Export and import of a user's own data. The JSON import replaces the user's
+ * accounts and transactions and restores the profile the file carries.
+ *
+ * Administrators also get a full pg_dump and a restore that replaces the whole
+ * public schema. Those two actions are deliberately not scoped to one user.
  */
 #[Route('/settings/data')]
 final class DataSettingsController extends AbstractController
@@ -38,6 +47,7 @@ final class DataSettingsController extends AbstractController
         return $this->renderPage(
             $this->currentUser(),
             $this->createImportForm(),
+            $this->createDatabaseDumpForm(),
             $accountRepository,
             $transactionRepository,
         );
@@ -71,6 +81,7 @@ final class DataSettingsController extends AbstractController
             return $this->renderPage(
                 $user,
                 $form,
+                $this->createDatabaseDumpForm(),
                 $accountRepository,
                 $transactionRepository,
                 Response::HTTP_UNPROCESSABLE_ENTITY,
@@ -89,6 +100,7 @@ final class DataSettingsController extends AbstractController
             return $this->renderPage(
                 $user,
                 $form,
+                $this->createDatabaseDumpForm(),
                 $accountRepository,
                 $transactionRepository,
                 Response::HTTP_UNPROCESSABLE_ENTITY,
@@ -103,6 +115,7 @@ final class DataSettingsController extends AbstractController
             return $this->renderPage(
                 $user,
                 $form,
+                $this->createDatabaseDumpForm(),
                 $accountRepository,
                 $transactionRepository,
                 Response::HTTP_UNPROCESSABLE_ENTITY,
@@ -127,20 +140,115 @@ final class DataSettingsController extends AbstractController
         return $this->redirectToRoute('app_settings_data');
     }
 
+    #[Route('/database/export', name: 'app_settings_data_database_export', methods: ['GET'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function exportDatabase(DatabaseDump $databaseDump): Response
+    {
+        set_time_limit(0);
+
+        $path = $databaseDump->dump();
+        $response = new BinaryFileResponse($path);
+        $response->setContentDisposition(
+            ResponseHeaderBag::DISPOSITION_ATTACHMENT,
+            sprintf('thalassa-database-%s.sql', (new \DateTimeImmutable())->format('Ymd-His')),
+        );
+        $response->headers->set('Content-Type', 'application/sql; charset=UTF-8');
+        $response->deleteFileAfterSend(true);
+
+        return $response;
+    }
+
+    #[Route('/database/restore', name: 'app_settings_data_database_restore', methods: ['POST'])]
+    #[IsGranted('ROLE_ADMIN')]
+    public function restoreDatabase(
+        Request $request,
+        DatabaseDump $databaseDump,
+        AccountRepository $accountRepository,
+        TransactionRepository $transactionRepository,
+        EntityManagerInterface $entityManager,
+        Security $security,
+        LoggerInterface $logger,
+    ): Response {
+        $user = $this->currentUser();
+        $form = $this->createDatabaseDumpForm();
+        $form->handleRequest($request);
+
+        if (!$form->isSubmitted() || !$form->isValid()) {
+            return $this->renderPage(
+                $user,
+                $this->createImportForm(),
+                $form,
+                $accountRepository,
+                $transactionRepository,
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            );
+        }
+
+        $data = $form->getData();
+        \assert($data instanceof DatabaseDumpImport);
+        $file = $data->file;
+        \assert($file instanceof UploadedFile);
+
+        set_time_limit(0);
+
+        try {
+            $databaseDump->restore($file->getPathname());
+        } catch (\Throwable $exception) {
+            // psql output can contain row data, so log it instead of showing it.
+            $logger->error('Database restore failed.', ['exception' => $exception]);
+
+            $form->addError(new FormError(
+                'The database dump could not be restored. Check the application log for details.',
+            ));
+
+            return $this->renderPage(
+                $user,
+                $this->createImportForm(),
+                $form,
+                $accountRepository,
+                $transactionRepository,
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            );
+        }
+
+        // The restore replaces every row, so the identity map and the session
+        // refer to objects that no longer exist. A dump from this account
+        // still contains the current user, and re-login keeps the request after
+        // the redirect authenticated. A dump without it sends the admin to the
+        // login page on the next request.
+        $entityManager->clear();
+        $freshUser = $entityManager->find(User::class, $user->getId());
+        if (!$freshUser instanceof User) {
+            return $this->redirectToRoute('app_login');
+        }
+
+        $security->login($freshUser, 'form_login');
+        $this->addFlash('success', 'Database restored.');
+
+        return $this->redirectToRoute('app_settings_data');
+    }
+
     private function createImportForm(): FormInterface
     {
         return $this->createForm(UserDataImportFormType::class, new UserDataImport());
     }
 
+    private function createDatabaseDumpForm(): FormInterface
+    {
+        return $this->createForm(DatabaseDumpImportFormType::class, new DatabaseDumpImport());
+    }
+
     private function renderPage(
         User $user,
-        FormInterface $form,
+        FormInterface $importForm,
+        FormInterface $databaseDumpForm,
         AccountRepository $accountRepository,
         TransactionRepository $transactionRepository,
         int $status = Response::HTTP_OK,
     ): Response {
         $response = $this->render('settings/data.html.twig', [
-            'importForm' => $form,
+            'importForm' => $importForm,
+            'databaseDumpForm' => $databaseDumpForm,
             'accountCount' => \count($accountRepository->findByUser($user)),
             'transactionCount' => $transactionRepository->countByUser($user),
         ]);
