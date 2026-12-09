@@ -93,7 +93,7 @@ final class SettingsControllerTest extends WebTestCase
         self::assertResponseStatusCodeSame(403);
 
         $client->request('POST', sprintf('/settings/users/%d/edit', $admin->getId()), [
-            'user_role_form' => ['role' => 'ROLE_USER'],
+            'user_edit_form' => ['role' => 'ROLE_USER'],
         ]);
         self::assertResponseStatusCodeSame(403);
     }
@@ -133,8 +133,8 @@ final class SettingsControllerTest extends WebTestCase
         $target = $this->createUser(roles: []);
 
         $crawler = $client->request('GET', sprintf('/settings/users/%d/edit', $target->getId()));
-        $form = $crawler->filter('form[name="user_role_form"]')->form([
-            'user_role_form[role]' => 'ROLE_ADMIN',
+        $form = $crawler->filter('form[name="user_edit_form"]')->form([
+            'user_edit_form[role]' => 'ROLE_ADMIN',
         ]);
         $client->submit($form);
 
@@ -142,8 +142,8 @@ final class SettingsControllerTest extends WebTestCase
         self::assertContains('ROLE_ADMIN', $this->findUser($target->getUsername())->getRoles());
 
         $crawler = $client->request('GET', sprintf('/settings/users/%d/edit', $target->getId()));
-        $form = $crawler->filter('form[name="user_role_form"]')->form([
-            'user_role_form[role]' => 'ROLE_USER',
+        $form = $crawler->filter('form[name="user_edit_form"]')->form([
+            'user_edit_form[role]' => 'ROLE_USER',
         ]);
         $client->submit($form);
 
@@ -153,23 +153,124 @@ final class SettingsControllerTest extends WebTestCase
         self::assertContains('ROLE_USER', $fresh->getRoles());
     }
 
-    public function testAdminCannotChangeOwnRole(): void
+    public function testAdminCanChangeOwnRole(): void
     {
         $client = static::createClient();
         $admin = $this->createUser();
         $client->loginUser($admin);
 
-        $client->request('GET', sprintf('/settings/users/%d/edit', $admin->getId()));
-        self::assertResponseRedirects('/settings/users');
-        $client->followRedirect();
-        self::assertSelectorTextContains('.alert--error', 'cannot change your own role');
+        $crawler = $client->request('GET', sprintf('/settings/users/%d/edit', $admin->getId()));
+        self::assertResponseIsSuccessful();
 
-        // A crafted POST must be refused too, not only the missing link.
-        $client->request('POST', sprintf('/settings/users/%d/edit', $admin->getId()), [
-            'user_role_form' => ['role' => 'ROLE_USER'],
+        $form = $crawler->filter('form[name="user_edit_form"]')->form([
+            'user_edit_form[role]' => 'ROLE_USER',
         ]);
+        $client->submit($form);
+
+        self::assertResponseRedirects('/settings');
+        self::assertNotContains('ROLE_ADMIN', $this->findUser($admin->getUsername())->getRoles());
+
+        // The session carries the new role immediately.
+        $client->request('GET', '/settings');
+        self::assertResponseIsSuccessful();
+        $client->request('GET', '/settings/users');
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testAdminEditsAnotherUsersDetails(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+        $target = $this->createUser(roles: []);
+        $newUsername = sprintf('edited-%s', uniqid());
+        $newEmail = sprintf('%s@example.com', $newUsername);
+
+        $crawler = $client->request('GET', sprintf('/settings/users/%d/edit', $target->getId()));
+        $form = $crawler->filter('form[name="user_edit_form"]')->form();
+        $form['user_edit_form[username]'] = $newUsername;
+        $form['user_edit_form[email]'] = $newEmail;
+        $form['user_edit_form[role]'] = 'ROLE_ADMIN';
+        $form['user_edit_form[mustChangePassword]']->tick();
+        $form['user_edit_form[plainPassword][first]'] = 'new-password-123';
+        $form['user_edit_form[plainPassword][second]'] = 'new-password-123';
+        $client->submit($form);
+
         self::assertResponseRedirects('/settings/users');
-        self::assertContains('ROLE_ADMIN', $this->findUser($admin->getUsername())->getRoles());
+        $fresh = $this->findUser($newUsername);
+        self::assertSame($newEmail, $fresh->getEmail());
+        self::assertContains('ROLE_ADMIN', $fresh->getRoles());
+        self::assertTrue($fresh->mustChangePassword());
+        self::assertTrue($fresh->isActive());
+
+        $hasher = static::getContainer()->get(UserPasswordHasherInterface::class);
+        self::assertTrue($hasher->isPasswordValid($fresh, 'new-password-123'));
+    }
+
+    public function testAdminDeactivatesAnotherUser(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+        $target = $this->createUser(roles: []);
+
+        $crawler = $client->request('GET', sprintf('/settings/users/%d/edit', $target->getId()));
+        $form = $crawler->filter('form[name="user_edit_form"]')->form();
+        $form['user_edit_form[active]']->untick();
+        $client->submit($form);
+
+        self::assertResponseRedirects('/settings/users');
+        self::assertFalse($this->findUser($target->getUsername())->isActive());
+    }
+
+    public function testAdminDeactivatingOwnAccountEndsTheSession(): void
+    {
+        $client = static::createClient();
+        $admin = $this->createUser();
+        $client->loginUser($admin);
+
+        $crawler = $client->request('GET', sprintf('/settings/users/%d/edit', $admin->getId()));
+        $form = $crawler->filter('form[name="user_edit_form"]')->form();
+        $form['user_edit_form[active]']->untick();
+        $client->submit($form);
+
+        self::assertResponseRedirects('/login');
+        $client->request('GET', '/settings');
+        self::assertResponseRedirects('/login');
+        self::assertFalse($this->findUser($admin->getUsername())->isActive());
+    }
+
+    public function testAdminCannotTakeAnotherUsersEmail(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+        $other = $this->createUser();
+        $target = $this->createUser(roles: []);
+
+        $crawler = $client->request('GET', sprintf('/settings/users/%d/edit', $target->getId()));
+        $form = $crawler->filter('form[name="user_edit_form"]')->form();
+        $form['user_edit_form[email]'] = $other->getEmail();
+        $client->submit($form);
+
+        self::assertResponseIsUnprocessable();
+        self::assertNotSame($other->getEmail(), $this->findUser($target->getUsername())->getEmail());
+    }
+
+    public function testAdminCanChangeOwnUsernameAndStayLoggedIn(): void
+    {
+        $client = static::createClient();
+        $admin = $this->createUser();
+        $client->loginUser($admin);
+        $newUsername = sprintf('self-%s', uniqid());
+
+        $crawler = $client->request('GET', sprintf('/settings/users/%d/edit', $admin->getId()));
+        $form = $crawler->filter('form[name="user_edit_form"]')->form();
+        $form['user_edit_form[username]'] = $newUsername;
+        $client->submit($form);
+
+        self::assertResponseRedirects('/settings');
+        // The token must be refreshed, not left pointing at the old username.
+        $client->request('GET', '/settings');
+        self::assertResponseIsSuccessful();
+        self::assertNotNull($this->findUser($newUsername));
     }
 
     public function testAdminCannotAssignAnUnknownRole(): void
@@ -179,7 +280,11 @@ final class SettingsControllerTest extends WebTestCase
         $target = $this->createUser(roles: []);
 
         $client->request('POST', sprintf('/settings/users/%d/edit', $target->getId()), [
-            'user_role_form' => ['role' => 'ROLE_SUPERADMIN'],
+            'user_edit_form' => [
+                'username' => $target->getUsername(),
+                'email' => $target->getEmail(),
+                'role' => 'ROLE_SUPERADMIN',
+            ],
         ]);
 
         self::assertResponseIsUnprocessable();

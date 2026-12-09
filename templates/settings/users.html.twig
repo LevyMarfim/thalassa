@@ -34,11 +34,10 @@
                                 {% else %}
                                     <span class="status-badge">User</span>
                                 {% endif %}
-                                {% if user.id == app.user.id %}
-                                    <span class="type-list__edit" aria-disabled="true">You</span>
-                                {% else %}
-                                    <a class="type-list__edit" href="{{ path('app_settings_user_edit', {id: user.id}) }}">Edit role</a>
+                                {% if not user.active %}
+                                    <span class="status-badge">Inactive</span>
                                 {% endif %}
+                                <a class="type-list__edit" href="{{ path('app_settings_user_edit', {id: user.id}) }}">Edit</a>
                             </li>
                         {% endfor %}
                     </ul>
