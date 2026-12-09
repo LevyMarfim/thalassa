@@ -118,6 +118,8 @@ final class PasswordChangeTest extends WebTestCase
         $user->setPassword(
             $container->get(UserPasswordHasherInterface::class)->hashPassword($user, 'password-123')
         );
+        // The profiler checks ROLE_ADMIN before the forced change can run.
+        $user->setRoles(['ROLE_ADMIN']);
         $user->setMustChangePassword($requireChange);
 
         $entityManager = $container->get(EntityManagerInterface::class);
