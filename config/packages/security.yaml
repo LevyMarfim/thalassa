@@ -13,17 +13,30 @@ security:
 
     firewalls:
         dev:
-            # Ensure dev tools and static assets are always allowed
-            pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
+            # Static assets must stay public so the login page can load them.
+            # The profiler and toolbar are not here: they carry session data and
+            # are restricted to administrators below.
+            pattern: ^/(assets|build)/
             security: false
         main:
             lazy: true
             provider: app_user_provider
+            user_checker: App\Security\UserChecker
+            # Reject an account that is deactivated while its session is open.
+            user_checker_on_refresh: true
+
+            login_throttling:
+                max_attempts: 5
+                interval: '1 minute'
 
             form_login:
                 login_path: app_login
                 check_path: app_login
                 enable_csrf: true
+                # Do not follow a _target_path from the request: it can carry an
+                # absolute URL and turn the login form into an open redirect.
+                always_use_default_target_path: true
+                default_target_path: /
 
             logout:
                 path: app_logout
@@ -37,6 +50,8 @@ security:
         - { path: ^/healthz, roles: PUBLIC_ACCESS }
         - { path: ^/login, roles: PUBLIC_ACCESS }
         - { path: ^/register, roles: PUBLIC_ACCESS }
+        # The profiler contains request data, including session cookies.
+        - { path: ^/(_profiler|_wdt), roles: ROLE_ADMIN }
         # Secure by default: every future page requires authentication.
         - { path: ^/, roles: [IS_AUTHENTICATED_FULLY] }
 

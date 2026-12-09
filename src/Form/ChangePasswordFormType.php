@@ -9,6 +9,7 @@ use Symfony\Component\Form\Extension\Core\Type\RepeatedType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\NotCompromisedPassword;
 
 final class ChangePasswordFormType extends AbstractType
 {
@@ -42,6 +43,7 @@ final class ChangePasswordFormType extends AbstractType
                         minMessage: 'Your password must be at least {{ limit }} characters long.',
                         max: 4096,
                     ),
+                    new NotCompromisedPassword(skipOnError: true),
                 ],
             ]);
     }

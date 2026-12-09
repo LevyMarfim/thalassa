@@ -3,12 +3,26 @@
 framework:
     secret: '%env(APP_SECRET)%'
 
+    # Reject requests whose Host header is not expected. Set TRUSTED_HOSTS to
+    # the production host names, as a regular expression, when deploying.
+    trusted_hosts: '%env(TRUSTED_HOSTS)%'
+    # Behind a TLS-terminating proxy, list its addresses here so
+    # session.cookie_secure and the client IP are resolved correctly.
+    trusted_proxies: '%env(csv:TRUSTED_PROXIES)%'
+
     # Note that the session will be started ONLY if you read or write from it.
     session:
         isolate_attributes: true
 
     #esi: true
     #fragments: true
+
+when@prod:
+    framework:
+        session:
+            # Production serves over HTTPS. Without this flag the browser may
+            # send the session cookie over plain HTTP.
+            cookie_secure: true
 
 when@test:
     framework:

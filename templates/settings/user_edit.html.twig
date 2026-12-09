@@ -1,0 +1,82 @@
+{# templates/settings/user_edit.html.twig — edit every mutable field of an account #}
+{% extends 'layouts/dashboard.html.twig' %}
+{% set active_nav = 'settings' %}
+{% set settings_section = 'users' %}
+
+{% block title %}Edit user · FinFlow{% endblock %}
+
+{% block stylesheets %}
+    {{ parent() }}
+    <link rel="stylesheet" href="{{ asset('styles/registration.css') }}">
+{% endblock %}
+
+{% block dashboard_content %}
+        <header class="dash-header">
+            <h1>Edit user</h1>
+            <p>Change the details of {{ user.username }}.</p>
+        </header>
+
+        {% include 'settings/_nav.html.twig' %}
+
+        <div class="dash-grid">
+            <section class="card" aria-labelledby="edit-heading">
+                <h2 id="edit-heading">User</h2>
+
+                {{ form_start(form, {attr: {class: 'settings-form', novalidate: 'novalidate'}}) }}
+                    {{ form_errors(form) }}
+
+                    <div class="form-field">
+                        {{ form_label(form.username, null, {label_attr: {class: 'form-label'}}) }}
+                        {{ form_widget(form.username, {attr: {class: 'form-input'}}) }}
+                        {{ form_errors(form.username) }}
+                    </div>
+
+                    <div class="form-field">
+                        {{ form_label(form.email, null, {label_attr: {class: 'form-label'}}) }}
+                        {{ form_widget(form.email, {attr: {class: 'form-input'}}) }}
+                        {{ form_errors(form.email) }}
+                    </div>
+
+                    <div class="form-field">
+                        {{ form_label(form.role, null, {label_attr: {class: 'form-label'}}) }}
+                        {{ form_widget(form.role, {attr: {class: 'form-input'}}) }}
+                        {{ form_errors(form.role) }}
+                    </div>
+
+                    <div class="form-field form-field--checkbox">
+                        {{ form_widget(form.active, {attr: {class: 'form-checkbox'}}) }}
+                        <div class="form-checkbox-label">
+                            {{ form_label(form.active) }}
+                        </div>
+                        {{ form_errors(form.active) }}
+                    </div>
+
+                    <div class="form-field form-field--checkbox">
+                        {{ form_widget(form.mustChangePassword, {attr: {class: 'form-checkbox'}}) }}
+                        <div class="form-checkbox-label">
+                            {{ form_label(form.mustChangePassword) }}
+                        </div>
+                        {{ form_errors(form.mustChangePassword) }}
+                    </div>
+
+                    <div class="form-field">
+                        {{ form_label(form.plainPassword.first, null, {label_attr: {class: 'form-label'}}) }}
+                        {{ form_widget(form.plainPassword.first, {attr: {class: 'form-input'}}) }}
+                        <p class="help-text">Leave both password fields blank to keep the current password. Use at least 6 characters.</p>
+                    </div>
+
+                    <div class="form-field">
+                        {{ form_label(form.plainPassword.second, null, {label_attr: {class: 'form-label'}}) }}
+                        {{ form_widget(form.plainPassword.second, {attr: {class: 'form-input'}}) }}
+                        {{ form_errors(form.plainPassword) }}
+                    </div>
+
+                    <button type="submit" class="btn btn--primary btn--block">Save changes</button>
+                {{ form_end(form) }}
+
+                <p class="card__back">
+                    <a href="{{ path('app_settings_users') }}">← Back to users</a>
+                </p>
+            </section>
+        </div>
+{% endblock %}

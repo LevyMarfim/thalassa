@@ -180,6 +180,9 @@ final class DashboardLayoutTest extends WebTestCase
         $user->setPassword(
             $container->get(UserPasswordHasherInterface::class)->hashPassword($user, 'password-123')
         );
+        // The operation-type and ticker settings pages walked here are
+        // admin-only since the security review.
+        $user->setRoles(['ROLE_ADMIN']);
 
         $em = $container->get(EntityManagerInterface::class);
         $em->persist($user);

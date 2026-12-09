@@ -56,6 +56,12 @@
                     <p>Sign in to your Thalassa account.</p>
                 </header>
 
+                {% for label, messages in app.flashes %}
+                    {% for message in messages %}
+                        <div class="alert alert--{{ label }}" role="alert">{{ message }}</div>
+                    {% endfor %}
+                {% endfor %}
+
                 {% if error %}
                     <div class="alert alert--error" role="alert">{{ error.messageKey|trans(error.messageData, 'security') }}</div>
                 {% endif %}

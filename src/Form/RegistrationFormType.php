@@ -14,6 +14,7 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\IsTrue;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\NotCompromisedPassword;
 
 final class RegistrationFormType extends AbstractType
 {
@@ -41,10 +42,13 @@ final class RegistrationFormType extends AbstractType
                 'constraints' => [
                     new NotBlank(message: 'Please enter a password.'),
                     new Length(
-                        min: 6,
+                        min: 12,
                         minMessage: 'Your password must be at least {{ limit }} characters long.',
                         max: 4096,
                     ),
+                    // Keep registration working when the breach API is
+                    // unreachable; the length rule still applies.
+                    new NotCompromisedPassword(skipOnError: true),
                 ],
             ]);
     }

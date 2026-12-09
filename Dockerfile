@@ -23,6 +23,23 @@ RUN install-php-extensions \
     pdo_pgsql \
     zip
 
+# pg_dump/pg_restore/psql for the full database backup and restore. Debian trixie ships client 17,
+# while the database image defaults to PostgreSQL 18 and pg_dump refuses a
+# newer server. Bump PG_CLIENT_VERSION when the server default changes.
+ARG PG_CLIENT_VERSION=18
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl gnupg \
+    && install -d /usr/share/postgresql-common/pgdg \
+    && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
+        -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+    && echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt trixie-pgdg main" \
+        > /etc/apt/sources.list.d/pgdg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends "postgresql-client-${PG_CLIENT_VERSION}" \
+    && apt-get purge -y --auto-remove curl gnupg \
+    && rm -rf /var/lib/apt/lists/*
+
 # Reuse one kernel (and one DBAL connection) per worker thread instead of
 # cloning it per request; see the note in compose.yaml.
 ENV APP_ENV=prod \

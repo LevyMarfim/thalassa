@@ -126,6 +126,26 @@ class TransactionRepository extends ServiceEntityRepository
     }
 
     /**
+     * Every transaction owned by the user, for a complete data export.
+     *
+     * Unlike findByUser(), there is no filter and no limit: a backup that
+     * silently stopped at the listing's page size would lose most of the
+     * ledger. The order is stable so two exports of the same data match.
+     *
+     * @return Transaction[]
+     */
+    public function findAllByUser(User $user): array
+    {
+        return $this->createQueryBuilder('t')
+            ->andWhere('t.user = :user')
+            ->setParameter('user', $user)
+            ->orderBy('t.movement', SortDirection::Ascending)
+            ->addOrderBy('t.id', SortDirection::Ascending)
+            ->getQuery()
+            ->getResult();
+    }
+
+    /**
      * Lightweight rows used to flag likely duplicates during an OFX import.
      * Only the four fingerprint columns are selected; no entities are hydrated.
      *

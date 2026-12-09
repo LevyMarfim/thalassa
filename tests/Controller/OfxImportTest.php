@@ -393,8 +393,16 @@ OFX,
         );
 
         // Changing the session as a different user makes the opaque token
-        // unusable, and reveals neither the draft nor that it exists.
-        $client->loginUser($this->createUser($client));
+        // unusable, and reveals neither the draft nor that it exists. Sign in
+        // through the form so the session credentials digest follows the
+        // switch, as it does in the browser.
+        $other = $this->createUser();
+        $crawler = $client->request('GET', '/login');
+        $client->submit($crawler->filter('form')->form([
+            '_username' => $other->getUsername(),
+            '_password' => 'password-123',
+        ]));
+        self::assertResponseRedirects('/');
         $client->request('GET', sprintf('/transactions/ofx/%s/review', $token));
         self::assertResponseStatusCodeSame(404);
 
@@ -596,7 +604,7 @@ ENCODING:UTF-8
 OFX;
     }
 
-    private function createUser(KernelBrowser $client): User
+    private function createUser(?KernelBrowser $client = null): User
     {
         $container = static::getContainer();
         $username = sprintf('ofx-%s', uniqid());
@@ -613,7 +621,7 @@ OFX;
         $em->flush();
         $em->clear();
 
-        $client->loginUser($user);
+        $client?->loginUser($user);
 
         return $user;
     }
