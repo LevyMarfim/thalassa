@@ -1,0 +1,44 @@
+{# templates/settings/user_edit.html.twig — change another account's role #}
+{% extends 'layouts/dashboard.html.twig' %}
+{% set active_nav = 'settings' %}
+{% set settings_section = 'users' %}
+
+{% block title %}Edit user role · FinFlow{% endblock %}
+
+{% block dashboard_content %}
+        <header class="dash-header">
+            <h1>Edit role</h1>
+            <p>Choose the role for {{ user.username }}.</p>
+        </header>
+
+        {% include 'settings/_nav.html.twig' %}
+
+        <div class="dash-grid">
+            <section class="card" aria-labelledby="edit-heading">
+                <h2 id="edit-heading">User</h2>
+
+                <dl class="profile-row">
+                    <dt>Username</dt>
+                    <dd>{{ user.username }}</dd>
+                </dl>
+                <dl class="profile-row">
+                    <dt>Email</dt>
+                    <dd>{{ user.email }}</dd>
+                </dl>
+
+                {{ form_start(form, {attr: {class: 'settings-form', novalidate: 'novalidate'}}) }}
+                    <div class="form-field">
+                        {{ form_label(form.role, null, {label_attr: {class: 'form-label'}}) }}
+                        {{ form_widget(form.role) }}
+                        {{ form_errors(form.role) }}
+                    </div>
+
+                    <button type="submit" class="btn btn--primary btn--block">Save role</button>
+                {{ form_end(form) }}
+
+                <p class="card__back">
+                    <a href="{{ path('app_settings_users') }}">← Back to users</a>
+                </p>
+            </section>
+        </div>
+{% endblock %}

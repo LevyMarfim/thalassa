@@ -1,0 +1,48 @@
+{# templates/settings/users.html.twig — registered accounts #}
+{% extends 'layouts/dashboard.html.twig' %}
+{% set active_nav = 'settings' %}
+{% set settings_section = 'users' %}
+
+{% block title %}Users · FinFlow{% endblock %}
+
+{% block dashboard_content %}
+        <header class="dash-header">
+            <h1>Users</h1>
+            <p>Accounts registered in this application and their roles.</p>
+        </header>
+
+        {% include 'settings/_nav.html.twig' %}
+
+        <div class="dash-grid">
+            <section class="card card--wide" aria-labelledby="users-heading">
+                <h2 id="users-heading">All users</h2>
+
+                {% if users is empty %}
+                    <div class="empty-state">
+                        <p>No users registered yet.</p>
+                    </div>
+                {% else %}
+                    <ul class="type-list">
+                        {% for user in users %}
+                            <li class="type-list__row">
+                                <span class="type-list__name">
+                                    {{ user.username }}
+                                    <span class="activity-meta">{{ user.email }}</span>
+                                </span>
+                                {% if 'ROLE_ADMIN' in user.roles %}
+                                    <span class="status-badge">Administrator</span>
+                                {% else %}
+                                    <span class="status-badge">User</span>
+                                {% endif %}
+                                {% if user.id == app.user.id %}
+                                    <span class="type-list__edit" aria-disabled="true">You</span>
+                                {% else %}
+                                    <a class="type-list__edit" href="{{ path('app_settings_user_edit', {id: user.id}) }}">Edit role</a>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            </section>
+        </div>
+{% endblock %}

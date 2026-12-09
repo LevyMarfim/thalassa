@@ -29,10 +29,12 @@ final class SettingsController extends AbstractController
      */
     #[Route('/settings', name: 'app_settings')]
     public function index(
+        EntityManagerInterface $entityManager,
         OperationTypeRepository $operationTypeRepository,
         TickerRepository $tickerRepository,
     ): Response {
         return $this->render('settings/index.html.twig', [
+            'userCount' => $entityManager->getRepository(User::class)->count([]),
             'operationTypeCount' => $operationTypeRepository->count([]),
             'tickerCount' => $tickerRepository->count([]),
         ]);

@@ -7,6 +7,8 @@
     <a class="settings-nav__item {{ settings_section == 'data' ? 'settings-nav__item--active' }}"
        href="{{ path('app_settings_data') }}">Data</a>
     {% if is_granted('ROLE_ADMIN') %}
+        <a class="settings-nav__item {{ settings_section == 'users' ? 'settings-nav__item--active' }}"
+           href="{{ path('app_settings_users') }}">Users</a>
         <a class="settings-nav__item {{ settings_section == 'operation-types' ? 'settings-nav__item--active' }}"
            href="{{ path('app_settings_operation_types') }}">Operation types</a>
         <a class="settings-nav__item {{ settings_section == 'tickers' ? 'settings-nav__item--active' }}"

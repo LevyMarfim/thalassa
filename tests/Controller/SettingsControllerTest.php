@@ -44,6 +44,7 @@ final class SettingsControllerTest extends WebTestCase
         // The hub holds no forms of its own; it only links into the sections.
         self::assertCount(0, $crawler->filter('main form'));
         self::assertSame(1, $crawler->filter('a[href="/settings/account"]')->count());
+        self::assertSame(1, $crawler->filter('a[href="/settings/users"]')->count());
         self::assertSame(1, $crawler->filter('a[href="/settings/operation-types"]')->count());
         self::assertSame(1, $crawler->filter('a[href="/settings/tickers"]')->count());
     }
@@ -73,6 +74,116 @@ final class SettingsControllerTest extends WebTestCase
             'ticker_form' => ['ticker' => $this->uniqueSymbol('NOPE'), 'name' => 'No'],
         ]);
         self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testNonAdminCannotSeeOrManageUsers(): void
+    {
+        $client = static::createClient();
+        $admin = $this->createUser();
+        $client->loginUser($this->createUser(roles: []));
+
+        $crawler = $client->request('GET', '/settings');
+        self::assertResponseIsSuccessful();
+        self::assertCount(0, $crawler->filter('a[href="/settings/users"]'));
+
+        $client->request('GET', '/settings/users');
+        self::assertResponseStatusCodeSame(403);
+
+        $client->request('GET', sprintf('/settings/users/%d/edit', $admin->getId()));
+        self::assertResponseStatusCodeSame(403);
+
+        $client->request('POST', sprintf('/settings/users/%d/edit', $admin->getId()), [
+            'user_role_form' => ['role' => 'ROLE_USER'],
+        ]);
+        self::assertResponseStatusCodeSame(403);
+    }
+
+    public function testUsersPageListsRegisteredAccounts(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+        $first = $this->createUser();
+        $second = $this->createUser(roles: []);
+
+        $crawler = $client->request('GET', '/settings/users');
+
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('.type-list', $first->getUsername());
+        self::assertSelectorTextContains('.type-list', $first->getEmail());
+        self::assertSelectorTextContains('.type-list', $second->getUsername());
+        self::assertSelectorTextContains('.type-list', $second->getEmail());
+        // Credentials are not part of the listing.
+        self::assertStringNotContainsString($first->getPassword(), $crawler->filter('.type-list')->text());
+    }
+
+    public function testUsersPageHighlightsItsSection(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+
+        $client->request('GET', '/settings/users');
+
+        self::assertSelectorTextContains('.settings-nav__item--active', 'Users');
+    }
+
+    public function testAdminGrantsAndRemovesAdministratorRole(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+        $target = $this->createUser(roles: []);
+
+        $crawler = $client->request('GET', sprintf('/settings/users/%d/edit', $target->getId()));
+        $form = $crawler->filter('form[name="user_role_form"]')->form([
+            'user_role_form[role]' => 'ROLE_ADMIN',
+        ]);
+        $client->submit($form);
+
+        self::assertResponseRedirects('/settings/users');
+        self::assertContains('ROLE_ADMIN', $this->findUser($target->getUsername())->getRoles());
+
+        $crawler = $client->request('GET', sprintf('/settings/users/%d/edit', $target->getId()));
+        $form = $crawler->filter('form[name="user_role_form"]')->form([
+            'user_role_form[role]' => 'ROLE_USER',
+        ]);
+        $client->submit($form);
+
+        self::assertResponseRedirects('/settings/users');
+        $fresh = $this->findUser($target->getUsername());
+        self::assertNotContains('ROLE_ADMIN', $fresh->getRoles());
+        self::assertContains('ROLE_USER', $fresh->getRoles());
+    }
+
+    public function testAdminCannotChangeOwnRole(): void
+    {
+        $client = static::createClient();
+        $admin = $this->createUser();
+        $client->loginUser($admin);
+
+        $client->request('GET', sprintf('/settings/users/%d/edit', $admin->getId()));
+        self::assertResponseRedirects('/settings/users');
+        $client->followRedirect();
+        self::assertSelectorTextContains('.alert--error', 'cannot change your own role');
+
+        // A crafted POST must be refused too, not only the missing link.
+        $client->request('POST', sprintf('/settings/users/%d/edit', $admin->getId()), [
+            'user_role_form' => ['role' => 'ROLE_USER'],
+        ]);
+        self::assertResponseRedirects('/settings/users');
+        self::assertContains('ROLE_ADMIN', $this->findUser($admin->getUsername())->getRoles());
+    }
+
+    public function testAdminCannotAssignAnUnknownRole(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+        $target = $this->createUser(roles: []);
+
+        $client->request('POST', sprintf('/settings/users/%d/edit', $target->getId()), [
+            'user_role_form' => ['role' => 'ROLE_SUPERADMIN'],
+        ]);
+
+        self::assertResponseIsUnprocessable();
+        self::assertNotContains('ROLE_SUPERADMIN', $this->findUser($target->getUsername())->getRoles());
     }
 
     public function testSettingsHubShowsSectionCounts(): void
