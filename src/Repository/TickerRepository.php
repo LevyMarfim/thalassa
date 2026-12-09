@@ -16,6 +16,22 @@ class TickerRepository extends ServiceEntityRepository
         parent::__construct($registry, Ticker::class);
     }
 
+    /**
+     * app_transaction.ticker_id is nullable with a NO ACTION FK, so a ticker
+     * still referenced by a transaction cannot be deleted. Counting first turns
+     * what would be a raw database error into a message the user can act on.
+     */
+    public function countTransactions(Ticker $ticker): int
+    {
+        return (int) $this->createQueryBuilder('t')
+            ->select('COUNT(tx.id)')
+            ->innerJoin('t.transactions', 'tx')
+            ->andWhere('t = :ticker')
+            ->setParameter('ticker', $ticker)
+            ->getQuery()
+            ->getSingleScalarResult();
+    }
+
 //    /**
 //     * @return Ticker[] Returns an array of Ticker objects
 //     */

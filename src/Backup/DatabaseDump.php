@@ -9,12 +9,15 @@ use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
- * Runs pg_dump and psql against the application's own database.
+ * Runs pg_dump and pg_restore against the application's own database.
  *
- * A full dump is a backup of every table and user, and a restore replaces the
- * public schema. Both commands therefore run as separate processes: the
- * application connection is closed before a restore so it does not hold locks
- * while psql drops the schema, and it reconnects on the next query.
+ * Dumps use the custom archive format so a restore never feeds an uploaded
+ * file to psql. psql interprets backslash meta-commands inside a script, and
+ * \! would run a shell command on the container that restores the file.
+ *
+ * A restore replaces the application schema. The application connection is
+ * closed first so it does not hold locks while the schema is dropped, and it
+ * reconnects on the next query.
  */
 final readonly class DatabaseDump
 {
@@ -26,7 +29,7 @@ final readonly class DatabaseDump
     }
 
     /**
-     * @return string path to a temporary SQL file, owned by the caller
+     * @return string path to a temporary dump, owned by the caller
      */
     public function dump(): string
     {
@@ -39,13 +42,11 @@ final readonly class DatabaseDump
             $this->run('pg_dump', [
                 ...$this->connectionArguments(),
                 '--no-password',
-                '--format=plain',
+                '--format=custom',
                 '--encoding=UTF8',
                 '--no-owner',
                 '--no-privileges',
                 '--no-tablespaces',
-                '--clean',
-                '--if-exists',
                 '--file', $path,
             ]);
         } catch (\Throwable $exception) {
@@ -58,8 +59,8 @@ final readonly class DatabaseDump
     }
 
     /**
-     * Replaces the public schema with the dump in one transaction, so a file
-     * that psql rejects leaves the database as it was.
+     * Replaces the application schema with the archive in one transaction, so
+     * a file that cannot be restored leaves the database as it was.
      */
     public function restore(string $path): void
     {
@@ -67,18 +68,104 @@ final readonly class DatabaseDump
             throw new \RuntimeException('The uploaded database dump cannot be read.');
         }
 
-        // Release the application's locks before psql drops the schema. The
-        // connection reconnects the next time Doctrine queries the database.
-        $this->connection->close();
+        $schema = $this->currentSchema();
+        $sql = $this->archiveToSql($path);
 
-        $this->run('psql', [
-            ...$this->connectionArguments(),
-            '--no-password',
-            '--single-transaction',
-            '--set', 'ON_ERROR_STOP=on',
-            '--command', 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;',
-            '--file', $path,
-        ]);
+        try {
+            // Release the application's locks before PostgreSQL drops the
+            // schema. The connection reconnects the next time Doctrine queries
+            // the database.
+            $this->connection->close();
+
+            $quotedSchema = $this->quoteIdentifier($schema);
+            $commands = [sprintf('DROP SCHEMA IF EXISTS %s CASCADE;', $quotedSchema)];
+
+            // pg_dump omits the public schema because PostgreSQL creates it,
+            // so put it back when the archive does not contain it.
+            if (!str_contains($sql, sprintf('CREATE SCHEMA %s;', $schema))
+                && !str_contains($sql, sprintf('CREATE SCHEMA %s;', $quotedSchema))
+            ) {
+                $commands[] = sprintf('CREATE SCHEMA %s;', $quotedSchema);
+            }
+
+            $arguments = [
+                ...$this->connectionArguments(),
+                '--no-password',
+                '--single-transaction',
+                '--set', 'ON_ERROR_STOP=on',
+            ];
+            foreach ($commands as $command) {
+                $arguments[] = '--command';
+                $arguments[] = $command;
+            }
+            $arguments[] = '--file';
+            $arguments[] = $sql;
+
+            $this->run('psql', $arguments);
+        } finally {
+            @unlink($sql);
+        }
+    }
+
+    /**
+     * Turns the archive into plain SQL with pg_restore, which does not execute
+     * psql meta-commands. The result is scanned as a second guard before psql
+     * reads it, because an archive can carry arbitrary text.
+     */
+    private function archiveToSql(string $archive): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'thalassa-restore-');
+        if (false === $path) {
+            throw new \RuntimeException('Cannot create a temporary file for the database restore.');
+        }
+
+        try {
+            $this->run('pg_restore', [
+                '--clean',
+                '--if-exists',
+                '--no-owner',
+                '--no-privileges',
+                '--file', $path,
+                $archive,
+            ]);
+
+            $sql = file_get_contents($path);
+            if (false === $sql) {
+                throw new \RuntimeException('The database restore file cannot be read.');
+            }
+
+            // COPY data escapes a leading backslash as "\\", so a line that
+            // starts with a single backslash is a psql meta-command. Allow the
+            // commands pg_restore itself emits and reject anything else.
+            if (preg_match('/^\\\\(?!\\\\|restrict\b|unrestrict\b|\.$)/m', $sql) === 1) {
+                throw new \RuntimeException('The database dump contains a psql meta-command.');
+            }
+        } catch (\Throwable $exception) {
+            @unlink($path);
+
+            throw $exception;
+        }
+
+        return $path;
+    }
+
+    private function currentSchema(): string
+    {
+        $schema = $this->connection->fetchOne('SELECT current_schema()');
+        if (!\is_string($schema) || '' === $schema) {
+            throw new \RuntimeException('The database connection has no current schema.');
+        }
+
+        if (1 !== preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/D', $schema)) {
+            throw new \RuntimeException('The database current schema has an unsupported name.');
+        }
+
+        return $schema;
+    }
+
+    private function quoteIdentifier(string $identifier): string
+    {
+        return '"'.str_replace('"', '""', $identifier).'"';
     }
 
     /**

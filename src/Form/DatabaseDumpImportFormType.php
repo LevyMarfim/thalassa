@@ -8,6 +8,7 @@ use App\Dto\DatabaseDumpImport;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
 use Symfony\Component\Form\Extension\Core\Type\FileType;
+use Symfony\Component\Form\Extension\Core\Type\PasswordType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\File;
@@ -21,19 +22,27 @@ final class DatabaseDumpImportFormType extends AbstractType
         $builder
             ->add('file', FileType::class, [
                 'label' => 'Database dump',
-                'attr' => ['accept' => '.sql,application/sql,text/plain'],
+                'attr' => ['accept' => '.dump,application/octet-stream'],
                 'constraints' => [
                     new NotBlank(message: 'Please choose a database dump.'),
                     new File(
                         maxSize: '64M',
-                        // finfo reports a plain pg_dump as text/plain, not as
-                        // application/sql, so the extension maps to both.
+                        // pg_dump's custom format has no registered media type;
+                        // finfo reports it as application/octet-stream.
                         extensions: [
-                            'sql' => ['application/sql', 'application/x-sql', 'text/x-sql', 'text/plain'],
+                            'dump' => ['application/octet-stream'],
                         ],
-                        extensionsMessage: 'Please upload a SQL database dump.',
-                        mimeTypesMessage: 'Please upload a SQL database dump.',
+                        extensionsMessage: 'Please upload a database dump created by Thalassa.',
+                        mimeTypesMessage: 'Please upload a database dump created by Thalassa.',
                     ),
+                ],
+            ])
+            ->add('currentPassword', PasswordType::class, [
+                'label' => 'Current password',
+                'attr' => ['autocomplete' => 'current-password'],
+                'help' => 'Confirm your password before replacing the entire database.',
+                'constraints' => [
+                    new NotBlank(message: 'Enter your current password to confirm the restore.'),
                 ],
             ])
             ->add('confirm', CheckboxType::class, [

@@ -61,7 +61,12 @@ final readonly class OfxParser
         }
 
         $xml = substr($contents, $start);
-        $xml = preg_replace('/<!DOCTYPE[^>]*>/i', '', $xml) ?? $xml;
+        // Remove the whole DOCTYPE, including an internal subset, so entity
+        // definitions cannot make libxml expand unbounded content.
+        $xml = preg_replace('/<!DOCTYPE\b[^>\[]*(?:\[.*?\]\s*)?>/is', '', $xml) ?? $xml;
+        if (false !== stripos($xml, '<!DOCTYPE') || false !== stripos($xml, '<!ENTITY')) {
+            throw new InvalidOfxFile('The OFX statement contains a document type declaration.');
+        }
         $xml = preg_replace(
             '/&(?!#\d+;|#x[0-9a-f]+;|[A-Za-z][A-Za-z0-9]*;)/i',
             '&amp;',
@@ -98,14 +103,6 @@ final readonly class OfxParser
             return $a->movement <=> $b->movement;
         });
 
-        if (\count($lines) > self::MAX_LINES) {
-            throw new InvalidOfxFile(sprintf(
-                'This statement has too many transactions (%d); the limit is %d.',
-                \count($lines),
-                self::MAX_LINES,
-            ));
-        }
-
         return new OfxStatement(
             null !== $currency && '' !== $currency ? strtoupper(trim($currency)) : null,
             $lines,
@@ -137,12 +134,12 @@ final readonly class OfxParser
             $tag = strtoupper($child->localName ?? '');
 
             if ('STMTTRN' === $tag) {
-                $lines[] = $this->parseBankLine($child, $defaultOperationTypeName);
+                $this->addLine($lines, $this->parseBankLine($child, $defaultOperationTypeName));
                 continue;
             }
 
             if ('BAL' === $tag) {
-                $lines[] = $this->parseBalanceLine($child, $defaultOperationTypeName);
+                $this->addLine($lines, $this->parseBalanceLine($child, $defaultOperationTypeName));
                 continue;
             }
 
@@ -152,7 +149,10 @@ final readonly class OfxParser
             }
 
             if (isset(self::ALIASES[$tag]) || isset(self::INVESTMENT_KINDS[$tag])) {
-                $lines[] = $this->parseInvestmentLine($child, $tag, $defaultOperationTypeName);
+                $this->addLine(
+                    $lines,
+                    $this->parseInvestmentLine($child, $tag, $defaultOperationTypeName),
+                );
                 continue;
             }
 
@@ -167,11 +167,34 @@ final readonly class OfxParser
             // dropping it on the floor; the blank amount/operation force an
             // explicit decision (usually Skip or a manual edit).
             if ($inInvestmentList && !\in_array($tag, ['DTSTART', 'DTEND', 'INVBANKTRAN'], true)) {
-                $lines[] = $this->parseUnsupportedLine($child, $tag, $defaultOperationTypeName);
+                $this->addLine(
+                    $lines,
+                    $this->parseUnsupportedLine($child, $tag, $defaultOperationTypeName),
+                );
                 continue;
             }
 
             $this->walk($child, $defaultOperationTypeName, $lines, $unmapped, false);
+        }
+    }
+
+    /**
+     * Stops the walk as soon as the limit is exceeded. Checking only after the
+     * whole tree is built would let a file with many small elements consume CPU
+     * and memory before the size check runs.
+     *
+     * @param list<OfxLine> $lines
+     */
+    private function addLine(array &$lines, OfxLine $line): void
+    {
+        $lines[] = $line;
+
+        if (\count($lines) > self::MAX_LINES) {
+            throw new InvalidOfxFile(sprintf(
+                'This statement has too many transactions (%d); the limit is %d.',
+                \count($lines),
+                self::MAX_LINES,
+            ));
         }
     }
 

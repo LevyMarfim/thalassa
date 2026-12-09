@@ -15,6 +15,7 @@ final class DatabaseDumpImport
 {
     public function __construct(
         public ?UploadedFile $file = null,
+        public ?string $currentPassword = null,
         public bool $confirm = false,
     ) {
     }

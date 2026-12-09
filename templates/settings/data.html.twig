@@ -39,7 +39,7 @@
                 <p class="help-text">
                     Importing replaces your current accounts and transactions with the
                     file's contents. The email address, username and password in the file
-                    are restored too.
+                    are restored too, so confirm your current password first.
                 </p>
 
                 {{ form_start(importForm, {
@@ -79,6 +79,13 @@
                         {{ form_errors(importForm.file) }}
                     </div>
 
+                    <div class="form-field">
+                        {{ form_label(importForm.currentPassword, null, {label_attr: {class: 'form-label'}}) }}
+                        {{ form_widget(importForm.currentPassword, {attr: {class: 'form-input'}}) }}
+                        {{ form_help(importForm.currentPassword) }}
+                        {{ form_errors(importForm.currentPassword) }}
+                    </div>
+
                     <button type="submit" class="btn btn--primary btn--block">Import and replace</button>
                 {{ form_end(importForm) }}
             </section>
@@ -87,7 +94,7 @@
                 <section class="card" aria-labelledby="database-export-heading">
                     <h2 id="database-export-heading">Database dump</h2>
                     <p class="help-text">
-                        Download a SQL dump of every table and user. The file contains
+                        Download an archive of every table and user. The file contains
                         all accounts, transactions and password hashes.
                     </p>
 
@@ -129,13 +136,20 @@
                                         </svg>
                                     </span>
                                     <span class="file-drop__copy">
-                                        <strong data-file-drop-target="name">Drop your SQL dump here</strong>
+                                        <strong data-file-drop-target="name">Drop your database dump here</strong>
                                         <span>or <span class="file-drop__browse">browse files</span></span>
-                                        <small>SQL · up to 64 MB</small>
+                                        <small>Thalassa database archive · up to 64 MB</small>
                                     </span>
                                 </label>
                             </div>
                             {{ form_errors(databaseDumpForm.file) }}
+                        </div>
+
+                        <div class="form-field">
+                            {{ form_label(databaseDumpForm.currentPassword, null, {label_attr: {class: 'form-label'}}) }}
+                            {{ form_widget(databaseDumpForm.currentPassword, {attr: {class: 'form-input'}}) }}
+                            {{ form_help(databaseDumpForm.currentPassword) }}
+                            {{ form_errors(databaseDumpForm.currentPassword) }}
                         </div>
 
                         <div class="form-field">

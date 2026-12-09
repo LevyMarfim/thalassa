@@ -10,6 +10,7 @@ use App\Entity\User;
 use App\Enum\CurrencyEnum;
 use App\Enum\OperationEnum;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -45,6 +46,33 @@ final class SettingsControllerTest extends WebTestCase
         self::assertSame(1, $crawler->filter('a[href="/settings/account"]')->count());
         self::assertSame(1, $crawler->filter('a[href="/settings/operation-types"]')->count());
         self::assertSame(1, $crawler->filter('a[href="/settings/tickers"]')->count());
+    }
+
+    public function testNonAdminCannotSeeOrManageSharedVocabulary(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser(roles: []));
+
+        $crawler = $client->request('GET', '/settings');
+        self::assertResponseIsSuccessful();
+        self::assertCount(0, $crawler->filter('a[href="/settings/operation-types"]'));
+        self::assertCount(0, $crawler->filter('a[href="/settings/tickers"]'));
+
+        $client->request('GET', '/settings/operation-types');
+        self::assertResponseStatusCodeSame(403);
+
+        $client->request('POST', '/settings/operation-types', [
+            'operation_type_form' => ['type' => $this->uniqueOperationType('NOPE')],
+        ]);
+        self::assertResponseStatusCodeSame(403);
+
+        $client->request('GET', '/settings/tickers');
+        self::assertResponseStatusCodeSame(403);
+
+        $client->request('POST', '/settings/tickers', [
+            'ticker_form' => ['ticker' => $this->uniqueSymbol('NOPE'), 'name' => 'No'],
+        ]);
+        self::assertResponseStatusCodeSame(403);
     }
 
     public function testSettingsHubShowsSectionCounts(): void
@@ -101,7 +129,7 @@ final class SettingsControllerTest extends WebTestCase
     {
         $client = static::createClient();
         $user = $this->createUser();
-        $client->loginUser($user);
+        $this->login($client, $user);
 
         $newEmail = sprintf('new-%s@example.com', uniqid());
         $crawler = $client->request('GET', '/settings/account');
@@ -140,7 +168,7 @@ final class SettingsControllerTest extends WebTestCase
     {
         $client = static::createClient();
         $user = $this->createUser();
-        $client->loginUser($user);
+        $this->login($client, $user);
 
         $crawler = $client->request('GET', '/settings/account');
         $form = $crawler->filter('form[name="change_password_form"]')->form([
@@ -647,6 +675,25 @@ final class SettingsControllerTest extends WebTestCase
         self::assertNull($this->findTicker($ticker->getTicker()));
     }
 
+    public function testDeleteTickerInUseIsRefused(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+        $ticker = $this->createTicker('USED');
+        $type = $this->createOperationType($this->uniqueOperationType('TICKER'));
+        $this->attachTransactionTo($type, $ticker);
+
+        $crawler = $client->request('GET', '/settings/tickers');
+        $form = $crawler->filter(sprintf('form[action="/settings/tickers/%d/delete"]', $ticker->getId()))->form();
+        $client->submit($form);
+
+        // A redirect + flash, not a 500 from the FK violation.
+        self::assertResponseRedirects('/settings/tickers');
+        $client->followRedirect();
+        self::assertSelectorTextContains('.alert--error', 'cannot be removed');
+        self::assertNotNull($this->findTicker($ticker->getTicker()));
+    }
+
     public function testDeleteTickerRejectsInvalidCsrfToken(): void
     {
         $client = static::createClient();
@@ -776,7 +823,7 @@ final class SettingsControllerTest extends WebTestCase
      * reference it — the refusal path must be exercised against the database,
      * not a mocked count.
      */
-    private function attachTransactionTo(OperationType $operationType): void
+    private function attachTransactionTo(OperationType $operationType, ?Ticker $ticker = null): void
     {
         $em = static::getContainer()->get(EntityManagerInterface::class);
         $em->clear();
@@ -807,14 +854,17 @@ final class SettingsControllerTest extends WebTestCase
         $user = $em->getRepository(User::class)->find($user->getId());
         $account = $em->getRepository(Account::class)->find($account->getId());
         $type = $em->getRepository(OperationType::class)->find($operationType->getId());
+        $managedTicker = null === $ticker ? null : $em->getRepository(Ticker::class)->find($ticker->getId());
         \assert($user instanceof User);
         \assert($account instanceof Account);
         \assert($type instanceof OperationType);
+        \assert(null === $ticker || $managedTicker instanceof Ticker);
 
         $transaction = new Transaction();
         $transaction->setUser($user);
         $transaction->setAccount($account);
         $transaction->setOperationType($type);
+        $transaction->setTicker($managedTicker);
         $transaction->setOperation(OperationEnum::CREDIT);
         $transaction->setMovement(new \DateTimeImmutable('2026-10-15'));
         $transaction->setLiquidation(new \DateTimeImmutable('2026-10-17'));
@@ -902,7 +952,13 @@ final class SettingsControllerTest extends WebTestCase
             ->count([]);
     }
 
-    private function createUser(?string $username = null): User
+    /**
+     * The shared-vocabulary pages are admin-only, so most tests in this class
+     * need an administrator. Pass roles: [] to exercise the restriction.
+     *
+     * @param list<string> $roles
+     */
+    private function createUser(?string $username = null, array $roles = ['ROLE_ADMIN']): User
     {
         $username ??= sprintf('settings-%s', uniqid());
         $container = static::getContainer();
@@ -912,6 +968,7 @@ final class SettingsControllerTest extends WebTestCase
         $user->setPassword(
             $container->get(UserPasswordHasherInterface::class)->hashPassword($user, 'password-123')
         );
+        $user->setRoles($roles);
 
         $entityManager = $container->get(EntityManagerInterface::class);
         $entityManager->persist($user);
@@ -919,6 +976,21 @@ final class SettingsControllerTest extends WebTestCase
         $entityManager->clear();
 
         return $user;
+    }
+
+    /**
+     * Sign in through the form so the session carries the credentials digest
+     * that other sessions are checked against.
+     */
+    private function login(KernelBrowser $client, User $user): void
+    {
+        $crawler = $client->request('GET', '/login');
+        $client->submit($crawler->filter('form')->form([
+            '_username' => $user->getUsername(),
+            '_password' => 'password-123',
+        ]));
+
+        self::assertResponseRedirects('/');
     }
 
     private function findUser(string $username): User

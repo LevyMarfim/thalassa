@@ -454,6 +454,34 @@ OFX, $i, $i);
         (new OfxParser())->parse($this->ofx('<BANKTRANLIST>'.$rows.'</BANKTRANLIST>'), 'Banco');
     }
 
+    public function testDoesNotExpandEntitiesDeclaredInADocumentType(): void
+    {
+        $documentType = '<!DOCTYPE OFX [<!ENTITY payload "EXPANDED">]>';
+        $contents = $this->ofx(<<<'OFX'
+<BANKMSGSRSV1>
+<STMTTRNRS>
+<STMTRS>
+<CURDEF>BRL</CURDEF>
+<BANKTRANLIST>
+<STMTTRN>
+<DTPOSTED>20260315</DTPOSTED>
+<TRNAMT>-1</TRNAMT>
+<NAME>&payload;</NAME>
+</STMTTRN>
+</BANKTRANLIST>
+</STMTRS>
+</STMTTRNRS>
+</BANKMSGSRSV1>
+OFX);
+        $contents = str_replace('<OFX>', $documentType.'<OFX>', $contents);
+
+        // The entity has no declaration in the parsed document, so libxml
+        // refuses it instead of expanding attacker-controlled content.
+        $this->expectException(InvalidOfxFile::class);
+
+        (new OfxParser())->parse($contents, 'Banco');
+    }
+
     private function investmentOfx(string $body): string
     {
         return $this->ofx(<<<OFX

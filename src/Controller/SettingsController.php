@@ -10,6 +10,7 @@ use App\Repository\OperationTypeRepository;
 use App\Repository\TickerRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Form\FormError;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -42,6 +43,7 @@ final class SettingsController extends AbstractController
         Request $request,
         EntityManagerInterface $entityManager,
         UserPasswordHasherInterface $passwordHasher,
+        Security $security,
     ): Response {
         $user = $this->getUser();
         \assert($user instanceof User);
@@ -50,6 +52,10 @@ final class SettingsController extends AbstractController
         $emailForm->handleRequest($request);
         if ($emailForm->isSubmitted() && $emailForm->isValid()) {
             $entityManager->flush();
+            // Replace the token in this session with the new identity. The
+            // digest written by LoginSuccessEvent keeps this session; other
+            // sessions still hold the previous one and are rejected.
+            $security->login($user, 'form_login');
             $this->addFlash('success', 'Your email has been updated.');
 
             return $this->redirectToRoute('app_settings_account');
@@ -63,6 +69,10 @@ final class SettingsController extends AbstractController
             } else {
                 $user->setPassword($passwordHasher->hashPassword($user, $passwordForm->get('newPassword')->getData()));
                 $entityManager->flush();
+                // The token stores the old password hash, so sign this session
+                // in again with the fresh one before the next request refreshes
+                // the user and logs it out.
+                $security->login($user, 'form_login');
                 $this->addFlash('success', 'Your password has been updated.');
 
                 return $this->redirectToRoute('app_settings_account');

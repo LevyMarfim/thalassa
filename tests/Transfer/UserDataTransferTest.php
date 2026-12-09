@@ -97,6 +97,11 @@ final class UserDataTransferTest extends WebTestCase
             'attachment; filename="thalassa-export-',
             (string) $client->getResponse()->headers->get('Content-Disposition'),
         );
+        self::assertStringContainsString(
+            'no-store',
+            (string) $client->getResponse()->headers->get('Cache-Control'),
+        );
+        self::assertSame('no-cache', $client->getResponse()->headers->get('Pragma'));
 
         $data = $this->decode($client);
 
@@ -214,14 +219,23 @@ final class UserDataTransferTest extends WebTestCase
             '2026-04-01',
             '2026-04-02',
         );
-        $this->changeEmail($user, sprintf('changed-%s@example.com', uniqid()));
-        $this->changeUsername($user, sprintf('renamed-%s', uniqid()));
-        // The session must survive changed credentials long enough to submit
-        // the import, so re-authenticate with the new hash before uploading.
-        $changed = $this->changePassword($user, 'changed-password-456');
-        $client->loginUser($changed);
+        $changedEmail = sprintf('changed-%s@example.com', uniqid());
+        $changedUsername = sprintf('renamed-%s', uniqid());
+        $this->changeEmail($user, $changedEmail);
+        $this->changeUsername($user, $changedUsername);
+        $this->changePassword($user, 'changed-password-456');
 
-        $this->upload($client, $exported);
+        // The credential change invalidates the open session on purpose, so
+        // sign in again with the new values before uploading the file.
+        $client->restart();
+        $crawler = $client->request('GET', '/login');
+        $client->submit($crawler->filter('form')->form([
+            '_username' => $changedUsername,
+            '_password' => 'changed-password-456',
+        ]));
+        self::assertResponseRedirects('/');
+
+        $this->upload($client, $exported, 'changed-password-456');
 
         self::assertResponseRedirects('/settings/data');
         $client->followRedirect();
@@ -361,6 +375,52 @@ final class UserDataTransferTest extends WebTestCase
         self::assertCount(1, $this->accounts($user));
         self::assertSame('Bank', $this->accounts($user)[0]->getName());
         self::assertSame($account->getName(), $this->accounts($user)[0]->getName());
+    }
+
+    public function testImportRequiresTheCurrentPassword(): void
+    {
+        $client = static::createClient();
+        $user = $this->createUser($client);
+        $this->createAccount($user, 'Bank', CurrencyEnum::BRL, true, '#10b981');
+
+        $client->request('GET', '/settings/data/export');
+        self::assertResponseIsSuccessful();
+        $exported = (string) $client->getResponse()->getContent();
+
+        // The file restores the account credentials, so a wrong password must
+        // stop the import before it deletes anything.
+        $this->upload($client, $exported, 'wrong-password');
+
+        self::assertResponseIsUnprocessable();
+        self::assertSelectorTextContains(
+            'form[name="user_data_import_form"]',
+            'The current password is incorrect.',
+        );
+        self::assertCount(1, $this->accounts($user));
+    }
+
+    public function testImportWithoutTheCurrentPasswordIsRejected(): void
+    {
+        $client = static::createClient();
+        $user = $this->createUser($client);
+        $this->createAccount($user, 'Bank', CurrencyEnum::BRL, true, '#10b981');
+
+        $crawler = $client->request('GET', '/settings/data');
+        $token = (string) $crawler->filter('input[name="user_data_import_form[_token]"]')->attr('value');
+        $file = $this->file('{"hello":"world"}');
+
+        $client->request('POST', '/settings/data/import', [
+            'user_data_import_form' => ['_token' => $token],
+        ], [
+            'user_data_import_form' => ['file' => $file],
+        ]);
+
+        self::assertResponseIsUnprocessable();
+        self::assertSelectorTextContains(
+            'form[name="user_data_import_form"]',
+            'Enter your current password to confirm the import.',
+        );
+        self::assertCount(1, $this->accounts($user));
     }
 
     public function testImportRejectsAFileThatIsNotAnExportAndKeepsTheCurrentData(): void
@@ -604,7 +664,7 @@ final class UserDataTransferTest extends WebTestCase
         return json_decode((string) $client->getResponse()->getContent(), true, 512, \JSON_THROW_ON_ERROR);
     }
 
-    private function upload(KernelBrowser $client, string $contents): void
+    private function upload(KernelBrowser $client, string $contents, string $currentPassword = 'password-123'): void
     {
         $crawler = $client->request('GET', '/settings/data');
         self::assertResponseIsSuccessful();
@@ -612,7 +672,10 @@ final class UserDataTransferTest extends WebTestCase
         $file = $this->file($contents);
 
         $client->request('POST', '/settings/data/import', [
-            'user_data_import_form' => ['_token' => $token],
+            'user_data_import_form' => [
+                '_token' => $token,
+                'currentPassword' => $currentPassword,
+            ],
         ], [
             'user_data_import_form' => ['file' => $file],
         ]);

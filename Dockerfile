@@ -23,7 +23,7 @@ RUN install-php-extensions \
     pdo_pgsql \
     zip
 
-# pg_dump/psql for the full database backup. Debian trixie ships client 17,
+# pg_dump/pg_restore/psql for the full database backup and restore. Debian trixie ships client 17,
 # while the database image defaults to PostgreSQL 18 and pg_dump refuses a
 # newer server. Bump PG_CLIENT_VERSION when the server default changes.
 ARG PG_CLIENT_VERSION=18

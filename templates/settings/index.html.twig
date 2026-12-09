@@ -21,20 +21,22 @@
                 <p class="settings-hub__desc">Download a copy of your data or restore one.</p>
             </a>
 
-            <a class="card settings-hub__card" href="{{ path('app_settings_operation_types') }}">
-                <h2>Operation types</h2>
-                <p class="settings-hub__desc">
-                    How movements are categorised.
-                    <span class="settings-hub__count">{{ operationTypeCount }} {{ operationTypeCount == 1 ? 'type' : 'types' }}</span>
-                </p>
-            </a>
+            {% if is_granted('ROLE_ADMIN') %}
+                <a class="card settings-hub__card" href="{{ path('app_settings_operation_types') }}">
+                    <h2>Operation types</h2>
+                    <p class="settings-hub__desc">
+                        How movements are categorised.
+                        <span class="settings-hub__count">{{ operationTypeCount }} {{ operationTypeCount == 1 ? 'type' : 'types' }}</span>
+                    </p>
+                </a>
 
-            <a class="card settings-hub__card" href="{{ path('app_settings_tickers') }}">
-                <h2>Tickers</h2>
-                <p class="settings-hub__desc">
-                    The securities you track.
-                    <span class="settings-hub__count">{{ tickerCount }} {{ tickerCount == 1 ? 'ticker' : 'tickers' }}</span>
-                </p>
-            </a>
+                <a class="card settings-hub__card" href="{{ path('app_settings_tickers') }}">
+                    <h2>Tickers</h2>
+                    <p class="settings-hub__desc">
+                        The securities you track.
+                        <span class="settings-hub__count">{{ tickerCount }} {{ tickerCount == 1 ? 'ticker' : 'tickers' }}</span>
+                    </p>
+                </a>
+            {% endif %}
         </div>
 {% endblock %}

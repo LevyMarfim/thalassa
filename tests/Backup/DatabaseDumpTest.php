@@ -15,6 +15,7 @@ use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
+use Symfony\Component\Process\Process;
 
 final class DatabaseDumpTest extends WebTestCase
 {
@@ -42,15 +43,24 @@ final class DatabaseDumpTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertInstanceOf(BinaryFileResponse::class, $client->getResponse());
         self::assertSame(
-            'application/sql; charset=UTF-8',
+            'application/octet-stream',
             $client->getResponse()->headers->get('Content-Type'),
         );
+        self::assertStringContainsString(
+            'no-store',
+            (string) $client->getResponse()->headers->get('Cache-Control'),
+        );
+        self::assertSame('no-cache', $client->getResponse()->headers->get('Pragma'));
         self::assertStringContainsString(
             'attachment',
             (string) $client->getResponse()->headers->get('Content-Disposition'),
         );
         self::assertStringContainsString(
             'thalassa-database-',
+            (string) $client->getResponse()->headers->get('Content-Disposition'),
+        );
+        self::assertStringContainsString(
+            '.dump',
             (string) $client->getResponse()->headers->get('Content-Disposition'),
         );
     }
@@ -61,7 +71,12 @@ final class DatabaseDumpTest extends WebTestCase
         $admin = $this->createUser(null, ['ROLE_ADMIN']);
         $other = $this->createUser();
 
-        $sql = $this->dump();
+        $dump = $this->dump();
+        $contents = file_get_contents($dump);
+        \assert(\is_string($contents));
+        self::assertStringStartsWith('PGDMP', $contents);
+
+        $sql = $this->sqlFromArchive($dump);
 
         self::assertStringContainsString('CREATE TABLE public.app_user', $sql);
         self::assertStringContainsString('CREATE TABLE public.app_account', $sql);
@@ -86,7 +101,7 @@ final class DatabaseDumpTest extends WebTestCase
         $connection = static::getContainer()->get(Connection::class);
         $connection->executeStatement('CREATE TABLE database_dump_restore_probe (id int)');
 
-        $this->uploadDump($client, $dump);
+        $this->uploadDump($client, $this->read($dump));
 
         self::assertResponseRedirects('/settings/data');
         $client->followRedirect();
@@ -110,13 +125,15 @@ final class DatabaseDumpTest extends WebTestCase
         ));
     }
 
-    public function testInvalidSqlIsRejectedAndLeavesTheDatabaseUntouched(): void
+    public function testInvalidArchiveIsRejectedAndLeavesTheDatabaseUntouched(): void
     {
         $client = static::createClient();
         $admin = $this->createUser($client, ['ROLE_ADMIN']);
         $this->createAccount($admin, 'Keep me');
 
-        $this->uploadDump($client, 'THIS IS NOT SQL;');
+        // Random bytes are reported as application/octet-stream, so the upload
+        // passes the form and pg_restore is the component that rejects it.
+        $this->uploadDump($client, random_bytes(64));
 
         self::assertResponseIsUnprocessable();
         self::assertSelectorTextContains(
@@ -131,6 +148,50 @@ final class DatabaseDumpTest extends WebTestCase
         self::assertCount(1, $entityManager->getRepository(Account::class)->findBy([
             'user' => $restoredAdmin,
         ]));
+    }
+
+    public function testRestoreRequiresTheCurrentPassword(): void
+    {
+        $client = static::createClient();
+        $admin = $this->createUser($client, ['ROLE_ADMIN']);
+        $this->createAccount($admin, 'Keep me');
+        $dump = $this->read($this->dump());
+
+        $this->uploadDump($client, $dump, currentPassword: 'wrong-password');
+
+        self::assertResponseIsUnprocessable();
+        self::assertSelectorTextContains(
+            'form[name="database_dump_import_form"]',
+            'The current password is incorrect.',
+        );
+
+        $entityManager = $this->entityManager();
+        $entityManager->clear();
+        $restoredAdmin = $entityManager->getRepository(User::class)->find($admin->getId());
+        self::assertInstanceOf(User::class, $restoredAdmin);
+        self::assertCount(1, $entityManager->getRepository(Account::class)->findBy([
+            'user' => $restoredAdmin,
+        ]));
+    }
+
+    public function testRestoreDoesNotRunPsqlMetaCommandsFromAPlainSqlFile(): void
+    {
+        $client = static::createClient();
+        $this->createUser($client, ['ROLE_ADMIN']);
+
+        $marker = tempnam(sys_get_temp_dir(), 'thalassa-meta-command-');
+        \assert(\is_string($marker));
+        unlink($marker);
+        $this->temporaryFiles[] = $marker;
+
+        // psql turns a line starting with a backslash into a meta-command and
+        // \! runs a shell command. The uploaded file is an archive now, so
+        // pg_restore rejects this text before anything executes it.
+        $sql = sprintf("\\! touch %s\n", escapeshellarg($marker));
+        $this->uploadDump($client, $sql);
+
+        self::assertResponseIsUnprocessable();
+        self::assertFileDoesNotExist($marker);
     }
 
     public function testRestoreRequiresTheConfirmationCheckbox(): void
@@ -241,20 +302,46 @@ final class DatabaseDumpTest extends WebTestCase
         $path = static::getContainer()->get(DatabaseDump::class)->dump();
         $this->temporaryFiles[] = $path;
 
+        return $path;
+    }
+
+    private function read(string $path): string
+    {
         $contents = file_get_contents($path);
         \assert(\is_string($contents));
 
         return $contents;
     }
 
-    private function uploadDump(KernelBrowser $client, string $contents, bool $confirm = true): void
+    private function sqlFromArchive(string $archive): string
     {
+        $sqlPath = tempnam(sys_get_temp_dir(), 'database-dump-sql-');
+        \assert(\is_string($sqlPath));
+        $this->temporaryFiles[] = $sqlPath;
+
+        $process = new Process(['pg_restore', '--file', $sqlPath, $archive]);
+        $process->mustRun();
+
+        return $this->read($sqlPath);
+    }
+
+    private function uploadDump(
+        KernelBrowser $client,
+        string $contents,
+        bool $confirm = true,
+        string $currentPassword = 'password-123',
+    ): void {
         $crawler = $client->request('GET', '/settings/data');
         self::assertResponseIsSuccessful();
         $token = (string) $crawler->filter('input[name="database_dump_import_form[_token]"]')->attr('value');
         $file = $this->file($contents);
 
-        $parameters = ['database_dump_import_form' => ['_token' => $token]];
+        $parameters = [
+            'database_dump_import_form' => [
+                '_token' => $token,
+                'currentPassword' => $currentPassword,
+            ],
+        ];
         if ($confirm) {
             $parameters['database_dump_import_form']['confirm'] = '1';
         }
@@ -271,7 +358,7 @@ final class DatabaseDumpTest extends WebTestCase
         file_put_contents($path, $contents);
         $this->temporaryFiles[] = $path;
 
-        return new UploadedFile($path, 'dump.sql', 'application/sql', null, true);
+        return new UploadedFile($path, 'dump.dump', 'application/octet-stream', null, true);
     }
 
     private function entityManager(): EntityManagerInterface

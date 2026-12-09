@@ -15,6 +15,7 @@ final class UserDataImport
 {
     public function __construct(
         public ?UploadedFile $file = null,
+        public ?string $currentPassword = null,
     ) {
     }
 }

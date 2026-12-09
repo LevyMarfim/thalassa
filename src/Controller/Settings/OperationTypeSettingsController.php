@@ -11,12 +11,14 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
 /**
  * Operation types are a shared, app-wide vocabulary rather than per-user
- * data, so nothing here is scoped by the logged-in user.
+ * data, so only administrators can change them.
  */
 #[Route('/settings/operation-types')]
+#[IsGranted('ROLE_ADMIN')]
 final class OperationTypeSettingsController extends AbstractController
 {
     #[Route('', name: 'app_settings_operation_types', methods: ['GET', 'POST'])]

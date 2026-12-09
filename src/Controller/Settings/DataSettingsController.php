@@ -26,6 +26,7 @@ use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
+use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\IsGranted;
 
@@ -33,8 +34,9 @@ use Symfony\Component\Security\Http\Attribute\IsGranted;
  * Export and import of a user's own data. The JSON import replaces the user's
  * accounts and transactions and restores the profile the file carries.
  *
- * Administrators also get a full pg_dump and a restore that replaces the whole
- * public schema. Those two actions are deliberately not scoped to one user.
+ * Administrators also get a full pg_dump and a restore that replaces the
+ * application schema. Those two actions are deliberately not scoped to one
+ * user.
  */
 #[Route('/settings/data')]
 final class DataSettingsController extends AbstractController
@@ -61,6 +63,8 @@ final class DataSettingsController extends AbstractController
         return new Response($exporter->toJson($this->currentUser()), Response::HTTP_OK, [
             'Content-Type' => 'application/json; charset=UTF-8',
             'Content-Disposition' => sprintf('attachment; filename="%s"', $filename),
+            'Cache-Control' => 'no-store, private',
+            'Pragma' => 'no-cache',
         ]);
     }
 
@@ -72,6 +76,7 @@ final class DataSettingsController extends AbstractController
         TransactionRepository $transactionRepository,
         EntityManagerInterface $entityManager,
         Security $security,
+        UserPasswordHasherInterface $passwordHasher,
     ): Response {
         $user = $this->currentUser();
         $form = $this->createImportForm();
@@ -92,6 +97,22 @@ final class DataSettingsController extends AbstractController
         \assert($data instanceof UserDataImport);
         $file = $data->file;
         \assert($file instanceof UploadedFile);
+
+        // The import restores email, username and password from the file, so
+        // the current password must be confirmed first. A stolen session must
+        // not be enough to replace the account's credentials.
+        if (!$passwordHasher->isPasswordValid($user, (string) $data->currentPassword)) {
+            $form->get('currentPassword')->addError(new FormError('The current password is incorrect.'));
+
+            return $this->renderPage(
+                $user,
+                $form,
+                $this->createDatabaseDumpForm(),
+                $accountRepository,
+                $transactionRepository,
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            );
+        }
 
         $json = file_get_contents($file->getPathname());
         if (false === $json) {
@@ -150,9 +171,11 @@ final class DataSettingsController extends AbstractController
         $response = new BinaryFileResponse($path);
         $response->setContentDisposition(
             ResponseHeaderBag::DISPOSITION_ATTACHMENT,
-            sprintf('thalassa-database-%s.sql', (new \DateTimeImmutable())->format('Ymd-His')),
+            sprintf('thalassa-database-%s.dump', (new \DateTimeImmutable())->format('Ymd-His')),
         );
-        $response->headers->set('Content-Type', 'application/sql; charset=UTF-8');
+        $response->headers->set('Content-Type', 'application/octet-stream');
+        $response->headers->set('Cache-Control', 'no-store, private');
+        $response->headers->set('Pragma', 'no-cache');
         $response->deleteFileAfterSend(true);
 
         return $response;
@@ -168,6 +191,7 @@ final class DataSettingsController extends AbstractController
         EntityManagerInterface $entityManager,
         Security $security,
         LoggerInterface $logger,
+        UserPasswordHasherInterface $passwordHasher,
     ): Response {
         $user = $this->currentUser();
         $form = $this->createDatabaseDumpForm();
@@ -188,6 +212,19 @@ final class DataSettingsController extends AbstractController
         \assert($data instanceof DatabaseDumpImport);
         $file = $data->file;
         \assert($file instanceof UploadedFile);
+
+        if (!$passwordHasher->isPasswordValid($user, (string) $data->currentPassword)) {
+            $form->get('currentPassword')->addError(new FormError('The current password is incorrect.'));
+
+            return $this->renderPage(
+                $user,
+                $this->createImportForm(),
+                $form,
+                $accountRepository,
+                $transactionRepository,
+                Response::HTTP_UNPROCESSABLE_ENTITY,
+            );
+        }
 
         set_time_limit(0);
 
