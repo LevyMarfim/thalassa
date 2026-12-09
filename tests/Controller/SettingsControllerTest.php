@@ -238,6 +238,43 @@ final class SettingsControllerTest extends WebTestCase
         self::assertFalse($this->findUser($admin->getUsername())->isActive());
     }
 
+    public function testAdminCanSetASixCharacterPassword(): void
+    {
+        $client = static::createClient();
+        $client->loginUser($this->createUser());
+        $target = $this->createUser(roles: []);
+
+        $crawler = $client->request('GET', sprintf('/settings/users/%d/edit', $target->getId()));
+        $form = $crawler->filter('form[name="user_edit_form"]')->form();
+        $form['user_edit_form[plainPassword][first]'] = '123456';
+        $form['user_edit_form[plainPassword][second]'] = '123456';
+        $client->submit($form);
+
+        self::assertResponseRedirects('/settings/users');
+        $hasher = static::getContainer()->get(UserPasswordHasherInterface::class);
+        self::assertTrue($hasher->isPasswordValid($this->findUser($target->getUsername()), '123456'));
+    }
+
+    public function testAdminCanChangeOwnPasswordAndStayLoggedIn(): void
+    {
+        $client = static::createClient();
+        $admin = $this->createUser();
+        $client->loginUser($admin);
+
+        $crawler = $client->request('GET', sprintf('/settings/users/%d/edit', $admin->getId()));
+        $form = $crawler->filter('form[name="user_edit_form"]')->form();
+        $form['user_edit_form[plainPassword][first]'] = 'brand-new-password-1';
+        $form['user_edit_form[plainPassword][second]'] = 'brand-new-password-1';
+        $client->submit($form);
+
+        self::assertResponseRedirects('/settings');
+        $client->request('GET', '/settings');
+        self::assertResponseIsSuccessful();
+
+        $hasher = static::getContainer()->get(UserPasswordHasherInterface::class);
+        self::assertTrue($hasher->isPasswordValid($this->findUser($admin->getUsername()), 'brand-new-password-1'));
+    }
+
     public function testAdminCannotTakeAnotherUsersEmail(): void
     {
         $client = static::createClient();

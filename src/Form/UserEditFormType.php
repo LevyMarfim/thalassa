@@ -15,7 +15,6 @@ use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\Callback;
-use Symfony\Component\Validator\Constraints\NotCompromisedPassword;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
@@ -77,13 +76,12 @@ final class UserEditFormType extends AbstractType
                             return;
                         }
 
-                        if (mb_strlen($value) < 12) {
+                        if (mb_strlen($value) < 6) {
                             $context->buildViolation('The password must be at least {{ limit }} characters long.')
-                                ->setParameter('{{ limit }}', '12')
+                                ->setParameter('{{ limit }}', '6')
                                 ->addViolation();
                         }
                     }),
-                    new NotCompromisedPassword(skipOnError: true),
                 ],
             ]);
     }
