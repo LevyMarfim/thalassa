@@ -1,9 +1,10 @@
 
 services:
   app:
-    # Bind to loopback: the dev stack has the profiler and debug error pages,
-    # which must not be reachable from the local network.
-    ports:
+    # Replace the production port list with loopback-only bindings: the dev
+    # stack has the profiler and debug error pages, which must not be reachable
+    # from the local network. 2019 is the Caddy admin API, dev only.
+    ports: !override
       - "127.0.0.1:80:80"
       - "127.0.0.1:443:443"
       - "127.0.0.1:443:443/udp"

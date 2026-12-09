@@ -8,11 +8,15 @@ services:
         FRANKENPHP_VERSION: ${FRANKENPHP_VERSION:-1}
     environment:
       SERVER_NAME: ${SERVER_NAME:-:80}
-      # The base file is the production default. compose.override.yaml, which
-      # `docker compose up` loads automatically, opts the local dev stack into
-      # dev mode; deploy with `docker compose -f compose.yaml up`.
+      # The base file is the production stack. compose.override.yaml, which
+      # `make dev` loads, replaces the ports with loopback bindings and mounts
+      # the source for development. Deploy with `make prod`.
       APP_ENV: ${APP_ENV:-prod}
       APP_DEBUG: ${APP_DEBUG:-0}
+      # Forward APP_SECRET from the host. In dev it is normally unset, so
+      # Symfony reads .env.dev; the entrypoint refuses to start in prod
+      # without it.
+      APP_SECRET:
       DATABASE_URL: postgresql://${POSTGRES_USER:-thalassa}:${POSTGRES_PASSWORD:-thalassa}@database:5432/${POSTGRES_DB:-thalassa}?serverVersion=18&charset=utf8
       MESSENGER_TRANSPORT_DSN: ${MESSENGER_TRANSPORT_DSN:-doctrine://default?auto_setup=0}
       # FrankenPHP tuning (dev overrides this block in compose.override.yaml to
@@ -32,6 +36,12 @@ services:
       # the kernel.reset tag (services_resetter), including Doctrine's
       # ManagerRegistry, which clears the EntityManager.
       FRANKENPHP_RESET_KERNEL: ${FRANKENPHP_RESET_KERNEL:-0}
+    # Production serves the web ports directly. compose.override.yaml replaces
+    # this list with loopback bindings for development.
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
     depends_on:
       database:
         condition: service_healthy
