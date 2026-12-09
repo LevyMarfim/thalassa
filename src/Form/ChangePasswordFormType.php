@@ -39,7 +39,7 @@ final class ChangePasswordFormType extends AbstractType
                 'constraints' => [
                     new NotBlank(message: 'Please enter a new password.'),
                     new Length(
-                        min: 12,
+                        min: 6,
                         minMessage: 'Your password must be at least {{ limit }} characters long.',
                         max: 4096,
                     ),
