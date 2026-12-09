@@ -68,6 +68,7 @@ final class SettingsController extends AbstractController
                 $passwordForm->get('currentPassword')->addError(new FormError('The current password is incorrect.'));
             } else {
                 $user->setPassword($passwordHasher->hashPassword($user, $passwordForm->get('newPassword')->getData()));
+                $user->setMustChangePassword(false);
                 $entityManager->flush();
                 // The token stores the old password hash, so sign this session
                 // in again with the fresh one before the next request refreshes
