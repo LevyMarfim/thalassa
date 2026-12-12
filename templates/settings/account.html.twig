@@ -1,19 +1,19 @@
 {# templates/settings/account.html.twig — email + password #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 {% set active_nav = 'settings' %}
 {% set settings_section = 'account' %}
 
-{% block title %}Account settings · FinFlow{% endblock %}
+{% block title %}Account settings · Thalassa{% endblock %}
 
-{% block dashboard_content %}
-        <header class="dash-header">
+{% block content %}
+        <header class="shell-header">
             <h1>Account</h1>
             <p>Your email address and password.</p>
         </header>
 
         {% include 'settings/_nav.html.twig' %}
 
-        <div class="dash-grid">
+        <div class="shell-grid">
             <section class="card" aria-labelledby="email-heading">
                 <h2 id="email-heading">Email address</h2>
 

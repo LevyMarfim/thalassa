@@ -1,19 +1,19 @@
 {# templates/settings/ticker_edit.html.twig #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 {% set active_nav = 'settings' %}
 {% set settings_section = 'tickers' %}
 
-{% block title %}Edit ticker · FinFlow{% endblock %}
+{% block title %}Edit ticker · Thalassa{% endblock %}
 
-{% block dashboard_content %}
-        <header class="dash-header">
+{% block content %}
+        <header class="shell-header">
             <h1>Edit ticker</h1>
             <p>Update “{{ ticker.ticker }}”.</p>
         </header>
 
         {% include 'settings/_nav.html.twig' %}
 
-        <div class="dash-grid">
+        <div class="shell-grid">
             <section class="card" aria-labelledby="edit-heading">
                 <h2 id="edit-heading">Ticker</h2>
 

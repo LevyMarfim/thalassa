@@ -1,11 +1,11 @@
 {# templates/accounts/edit.html.twig #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 {% set active_nav = 'accounts' %}
 
-{% block title %}Edit account · FinFlow{% endblock %}
+{% block title %}Edit account · Thalassa{% endblock %}
 
-{% block dashboard_content %}
-        <header class="dash-header dash-header--split">
+{% block content %}
+        <header class="shell-header shell-header--split">
             <div>
                 <h1>Edit account</h1>
                 <p>Update “{{ account.name }}”.</p>
@@ -13,7 +13,7 @@
             <a class="btn btn--ghost" href="{{ path('app_accounts') }}">← All accounts</a>
         </header>
 
-        <div class="dash-grid">
+        <div class="shell-grid">
             <section class="card" aria-labelledby="edit-heading">
                 <h2 id="edit-heading">Account details</h2>
 

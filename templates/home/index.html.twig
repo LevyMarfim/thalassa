@@ -1,9 +1,9 @@
 {# templates/home/index.html.twig #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 
 {% block title %}Dashboard · Thalassa{% endblock %}
 
-{% block dashboard_content %}
+{% block content %}
     {# One period selector drives every range-bearing chart on the page. #}
     <div class="home-page" data-controller="chart-period">
         {# Kept for document structure and screen readers, but the visible header

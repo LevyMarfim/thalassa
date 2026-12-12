@@ -1,19 +1,19 @@
 {# templates/settings/tickers.html.twig — list + create #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 {% set active_nav = 'settings' %}
 {% set settings_section = 'tickers' %}
 
-{% block title %}Tickers · FinFlow{% endblock %}
+{% block title %}Tickers · Thalassa{% endblock %}
 
-{% block dashboard_content %}
-        <header class="dash-header">
+{% block content %}
+        <header class="shell-header">
             <h1>Tickers</h1>
             <p>The securities you track, e.g. PETR4, VALE3 or AAPL.</p>
         </header>
 
         {% include 'settings/_nav.html.twig' %}
 
-        <div class="dash-grid">
+        <div class="shell-grid">
             <section class="card card--wide" aria-labelledby="list-heading">
                 <h2 id="list-heading">All tickers</h2>
 
