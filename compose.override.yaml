@@ -48,6 +48,7 @@ services:
 
 ###> symfony/mailer ###
   mailer:
+    container_name: thalassa-mailer
     image: axllent/mailpit
     restart: unless-stopped
     ports:
