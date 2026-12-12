@@ -1,11 +1,11 @@
 {# templates/transactions/new.html.twig #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 {% set active_nav = 'transactions' %}
 
 {% block title %}New transaction · Thalassa{% endblock %}
 
-{% block dashboard_content %}
-        <header class="dash-header dash-header--split">
+{% block content %}
+        <header class="shell-header shell-header--split">
             <div>
                 <h1>New transaction</h1>
                 <p>Record a movement in BRL or USD.</p>
@@ -13,7 +13,7 @@
             <a class="btn btn--ghost" href="{{ path('app_transactions', filteredAccount ? {account: filteredAccount.id} : {}) }}">Cancel</a>
         </header>
 
-        <div class="dash-grid">
+        <div class="shell-grid">
             <section class="card card--wide" aria-labelledby="ofx-heading">
                 <h2 id="ofx-heading">Import an OFX statement</h2>
                 <p class="help-text">

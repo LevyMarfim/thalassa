@@ -1,13 +1,13 @@
 {# templates/transactions/index.html.twig #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 {% set active_nav = 'transactions' %}
 
 {% block title %}Transactions · Thalassa{% endblock %}
 
-{% block dashboard_content %}
+{% block content %}
     {# Monthly movement and cash flow share one selected period. #}
     <div class="tx-page" data-controller="chart-period">
-        <header class="dash-header dash-header--split">
+        <header class="shell-header shell-header--split">
             <div>
                 <h1>Transactions</h1>
                 <p>Your movements in BRL and USD.</p>

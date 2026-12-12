@@ -1,19 +1,19 @@
 {# templates/settings/data.html.twig — export and import all user data #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 {% set active_nav = 'settings' %}
 {% set settings_section = 'data' %}
 
 {% block title %}Export and import · Thalassa{% endblock %}
 
-{% block dashboard_content %}
-        <header class="dash-header">
+{% block content %}
+        <header class="shell-header">
             <h1>Export and import</h1>
             <p>Download a copy of your data or restore one into this account.</p>
         </header>
 
         {% include 'settings/_nav.html.twig' %}
 
-        <div class="dash-grid">
+        <div class="shell-grid">
             <section class="card" aria-labelledby="export-heading">
                 <h2 id="export-heading">Export</h2>
                 <p class="help-text">

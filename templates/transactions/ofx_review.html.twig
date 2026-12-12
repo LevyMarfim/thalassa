@@ -1,10 +1,10 @@
 {# templates/transactions/ofx_review.html.twig #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 {% set active_nav = 'transactions' %}
 
 {% block title %}Review OFX import · Thalassa{% endblock %}
 
-{% block dashboard_content %}
+{% block content %}
     {% set decisions = draft.approvedCount + draft.skippedCount %}
     {% set progress = draft.lines|length > 0 ? (((decisions * 100) / (draft.lines|length))|round) : 100 %}
 

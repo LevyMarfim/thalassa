@@ -31,7 +31,7 @@ final class HomeControllerTest extends WebTestCase
         $crawler = $client->request('GET', '/');
 
         self::assertResponseIsSuccessful();
-        self::assertSelectorTextContains('.dash-user__name', $username);
+        self::assertSelectorTextContains('.shell-user__name', $username);
         self::assertSelectorTextContains('h1.sr-only', 'Dashboard');
     }
 
@@ -77,7 +77,7 @@ final class HomeControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertCount(0, $crawler->filter('#profile-heading'));
         self::assertCount(0, $crawler->filter('#accounts-heading'));
-        self::assertCount(0, $crawler->filter('.home-page .dash-header'));
+        self::assertCount(0, $crawler->filter('.home-page .shell-header'));
         self::assertCount(1, $crawler->filter('.home-page h1.sr-only'));
         self::assertStringNotContainsString('Welcome back', $crawler->text());
 

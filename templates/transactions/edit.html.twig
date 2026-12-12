@@ -1,11 +1,11 @@
 {# templates/transactions/edit.html.twig #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 {% set active_nav = 'transactions' %}
 
 {% block title %}Edit transaction · Thalassa{% endblock %}
 
-{% block dashboard_content %}
-        <header class="dash-header dash-header--split">
+{% block content %}
+        <header class="shell-header shell-header--split">
             <div>
                 <h1>Edit transaction</h1>
                 <p>{{ transaction.description }}</p>
@@ -13,7 +13,7 @@
             <a class="btn btn--ghost" href="{{ path('app_transactions', listQuery) }}">Cancel</a>
         </header>
 
-        <div class="dash-grid">
+        <div class="shell-grid">
             <section class="card card--wide" aria-labelledby="edit-heading">
                 <h2 id="edit-heading">Transaction details</h2>
 

@@ -69,7 +69,7 @@ final class SecurityControllerTest extends WebTestCase
         self::assertTrue($user->isActive());
 
         $crawler = $client->followRedirect();
-        $logoutForm = $crawler->filter('form.dash-user__logout-form')->form();
+        $logoutForm = $crawler->filter('form.shell-user__logout-form')->form();
         $client->submit($logoutForm);
 
         self::assertResponseRedirects();

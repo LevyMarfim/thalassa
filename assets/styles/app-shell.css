@@ -1,4 +1,4 @@
-/* assets/styles/dashboard.css — thalassa authenticated app shell */
+/* assets/styles/app-shell.css — thalassa authenticated app shell */
 
 :root {
     --color-surface: #ffffff;
@@ -30,7 +30,7 @@ body {
     color: var(--color-text);
 }
 
-.dash {
+.shell {
     /* Reserves the collapsed rail's footprint. The sidebar itself is fixed and
        out of flow, so expanding it overlays the page instead of reflowing it. */
     padding-left: 76px;
@@ -39,7 +39,7 @@ body {
 }
 
 /* -------------------- Sidebar -------------------- */
-.dash-sidebar {
+.shell-sidebar {
     position: fixed;
     top: 0;
     bottom: 0;
@@ -56,7 +56,7 @@ body {
     transition: width 0.18s ease, padding 0.18s ease;
 }
 
-.dash-brand {
+.shell-brand {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -65,21 +65,21 @@ body {
     padding: 0 8px;
 }
 
-.dash-brand__logo {
+.shell-brand__logo {
     display: inline-flex;
     width: 30px;
     height: 30px;
 }
 
-.dash-brand__logo svg { width: 100%; height: 100%; }
+.shell-brand__logo svg { width: 100%; height: 100%; }
 
-.dash-nav {
+.shell-nav {
     display: flex;
     flex-direction: column;
     gap: 4px;
 }
 
-.dash-nav__item {
+.shell-nav__item {
     display: flex;
     align-items: center;
     gap: 10px;
@@ -90,17 +90,17 @@ body {
     text-decoration: none;
 }
 
-a.dash-nav__item:hover { background: rgba(148, 163, 184, 0.12); color: #fff; }
+a.shell-nav__item:hover { background: rgba(148, 163, 184, 0.12); color: #fff; }
 
-.dash-nav__item--active {
+.shell-nav__item--active {
     background: rgba(16, 185, 129, 0.15);
     color: #fff;
     font-weight: 600;
 }
 
-span.dash-nav__item { cursor: default; }
+span.shell-nav__item { cursor: default; }
 
-.dash-nav__soon {
+.shell-nav__soon {
     margin-left: auto;
     font-size: 0.68rem;
     font-weight: 600;
@@ -112,7 +112,7 @@ span.dash-nav__item { cursor: default; }
     border-radius: 999px;
 }
 
-.dash-user {
+.shell-user {
     margin-top: auto;
     padding: 12px;
     border-top: 1px solid rgba(148, 163, 184, 0.2);
@@ -121,7 +121,7 @@ span.dash-nav__item { cursor: default; }
     gap: 10px;
 }
 
-.dash-user__avatar {
+.shell-user__avatar {
     width: 36px;
     height: 36px;
     border-radius: 50%;
@@ -135,9 +135,9 @@ span.dash-nav__item { cursor: default; }
     flex-shrink: 0;
 }
 
-.dash-user__info { min-width: 0; }
+.shell-user__info { min-width: 0; }
 
-.dash-user__name {
+.shell-user__name {
     font-size: 0.88rem;
     font-weight: 600;
     color: #fff;
@@ -146,12 +146,12 @@ span.dash-nav__item { cursor: default; }
     text-overflow: ellipsis;
 }
 
-.dash-user__logout-form {
+.shell-user__logout-form {
     display: inline-flex;
     margin: 0;
 }
 
-.dash-user__logout {
+.shell-user__logout {
     font: inherit;
     font-size: 0.78rem;
     color: var(--color-sidebar-muted);
@@ -162,35 +162,35 @@ span.dash-nav__item { cursor: default; }
     cursor: pointer;
 }
 
-.dash-user__logout:hover { color: #fff; text-decoration: underline; }
+.shell-user__logout:hover { color: #fff; text-decoration: underline; }
 
 /* -------------------- Hover-expanding sidebar -------------------- */
-.dash-brand__name { white-space: nowrap; }
+.shell-brand__name { white-space: nowrap; }
 
-.dash-nav__icon {
+.shell-nav__icon {
     display: inline-flex;
     width: 18px;
     height: 18px;
     flex-shrink: 0;
 }
 
-.dash-nav__icon svg { width: 100%; height: 100%; }
+.shell-nav__icon svg { width: 100%; height: 100%; }
 
-.dash-nav__label { white-space: nowrap; }
+.shell-nav__label { white-space: nowrap; }
 
-.dash-user__logout {
+.shell-user__logout {
     display: inline-flex;
     align-items: center;
     gap: 6px;
 }
 
-.dash-user__logout-icon {
+.shell-user__logout-icon {
     display: inline-flex;
     width: 14px;
     height: 14px;
 }
 
-.dash-user__logout-icon svg { width: 100%; height: 100%; }
+.shell-user__logout-icon svg { width: 100%; height: 100%; }
 
 /*
  * Collapsed rail (the default): icons only, 76px wide. Hovering expands the
@@ -198,80 +198,80 @@ span.dash-nav__item { cursor: default; }
  * for keyboard users, who cannot hover. Because the sidebar is fixed and out
  * of flow, expanding it never reflows the content underneath.
  */
-.dash-sidebar .dash-brand {
+.shell-sidebar .shell-brand {
     justify-content: center;
     padding: 0;
 }
 
-.dash-sidebar .dash-brand__name,
-.dash-sidebar .dash-nav__label,
-.dash-sidebar .dash-user__name,
-.dash-sidebar .dash-user__logout-label { display: none; }
+.shell-sidebar .shell-brand__name,
+.shell-sidebar .shell-nav__label,
+.shell-sidebar .shell-user__name,
+.shell-sidebar .shell-user__logout-label { display: none; }
 
-.dash-sidebar .dash-nav__item {
+.shell-sidebar .shell-nav__item {
     justify-content: center;
     padding: 10px;
 }
 
-.dash-sidebar .dash-user {
+.shell-sidebar .shell-user {
     flex-direction: column;
     align-items: center;
     gap: 10px;
     padding: 12px 0;
 }
 
-.dash-sidebar .dash-user__info {
+.shell-sidebar .shell-user__info {
     display: flex;
     justify-content: center;
 }
 
-.dash-sidebar:hover,
-.dash-sidebar:focus-within {
+.shell-sidebar:hover,
+.shell-sidebar:focus-within {
     width: 240px;
     padding: 24px 16px;
     box-shadow: 8px 0 24px rgba(15, 23, 42, 0.2);
 }
 
-.dash-sidebar:hover .dash-brand,
-.dash-sidebar:focus-within .dash-brand {
+.shell-sidebar:hover .shell-brand,
+.shell-sidebar:focus-within .shell-brand {
     justify-content: flex-start;
     padding: 0 8px;
 }
 
-.dash-sidebar:hover .dash-brand__name,
-.dash-sidebar:hover .dash-nav__label,
-.dash-sidebar:hover .dash-user__name,
-.dash-sidebar:hover .dash-user__logout-label,
-.dash-sidebar:focus-within .dash-brand__name,
-.dash-sidebar:focus-within .dash-nav__label,
-.dash-sidebar:focus-within .dash-user__name,
-.dash-sidebar:focus-within .dash-user__logout-label { display: block; }
+.shell-sidebar:hover .shell-brand__name,
+.shell-sidebar:hover .shell-nav__label,
+.shell-sidebar:hover .shell-user__name,
+.shell-sidebar:hover .shell-user__logout-label,
+.shell-sidebar:focus-within .shell-brand__name,
+.shell-sidebar:focus-within .shell-nav__label,
+.shell-sidebar:focus-within .shell-user__name,
+.shell-sidebar:focus-within .shell-user__logout-label { display: block; }
 
-.dash-sidebar:hover .dash-nav__item,
-.dash-sidebar:focus-within .dash-nav__item {
+.shell-sidebar:hover .shell-nav__item,
+.shell-sidebar:focus-within .shell-nav__item {
     justify-content: flex-start;
     padding: 10px 12px;
 }
 
-.dash-sidebar:hover .dash-user,
-.dash-sidebar:focus-within .dash-user {
+.shell-sidebar:hover .shell-user,
+.shell-sidebar:focus-within .shell-user {
     flex-direction: row;
     align-items: center;
     gap: 10px;
     padding: 12px;
 }
 
-.dash-sidebar:hover .dash-user__info,
-.dash-sidebar:focus-within .dash-user__info {
+.shell-sidebar:hover .shell-user__info,
+.shell-sidebar:focus-within .shell-user__info {
     display: block;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .dash-sidebar { transition: none; }
+    .shell-sidebar { transition: none; }
 }
 
 /* -------------------- Main -------------------- */
-.dash-main {
+.shell-main {
     padding: 32px 36px;
     /* Reading cap. Only reached by pages that override the main_class block
        empty; the default class below removes it. */
@@ -279,28 +279,28 @@ span.dash-nav__item { cursor: default; }
 }
 
 /* Default: the shell reserves only the collapsed rail's width, so this only
-   removes the internal reading cap — letting every dashboard page span the
+   removes the internal reading cap — letting every page span the
    whole window. A page opts back into the cap by overriding the main_class
    block in the layout to render nothing. */
-.dash-main--wide {
+.shell-main--wide {
     max-width: none;
 }
 
-.dash-header { margin-bottom: 28px; }
+.shell-header { margin-bottom: 28px; }
 
-.dash-header h1 {
+.shell-header h1 {
     margin: 0 0 6px;
     font-size: 1.7rem;
     letter-spacing: -0.01em;
 }
 
-.dash-header p {
+.shell-header p {
     margin: 0;
     color: var(--color-text-muted);
 }
 
 /* Header with a primary action on the right (e.g. "Add transaction"). */
-.dash-header--split {
+.shell-header--split {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -308,9 +308,9 @@ span.dash-nav__item { cursor: default; }
     flex-wrap: wrap;
 }
 
-.dash-header--split .btn { flex-shrink: 0; }
+.shell-header--split .btn { flex-shrink: 0; }
 
-.dash-grid {
+.shell-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 20px;
@@ -1815,14 +1815,14 @@ a.type-list__name:hover {
 
 /* Inside the split page header the strip sits between the title and the
    primary action, so it should not use the standalone block's offsets. */
-.dash-header .tx-filter {
+.shell-header .tx-filter {
     align-self: center;
     margin: 0;
     color: var(--color-text);
 }
 
-/* -------------------- Compact dashboard layouts -------------------- */
-.tx-page .dash-header { margin-bottom: 18px; }
+/* -------------------- Compact page layouts -------------------- */
+.tx-page .shell-header { margin-bottom: 18px; }
 
 /* Twelve columns give the charts a 2:1 split and let the filter form pack its
    eight controls into one dense row on a wide screen. Everything collapses to
@@ -1968,9 +1968,9 @@ a.type-list__name:hover {
 @media (max-width: 900px) {
     /* The rail is desktop-only: down here the sidebar is hidden, so its
        footprint goes away with it. */
-    .dash { padding-left: 0; }
-    .dash-sidebar { display: none; }
-    .dash-grid { grid-template-columns: 1fr; }
+    .shell { padding-left: 0; }
+    .shell-sidebar { display: none; }
+    .shell-grid { grid-template-columns: 1fr; }
     .tx-layout,
     .home-layout { grid-template-columns: 1fr; }
     .tx-span-8,
@@ -1991,5 +1991,5 @@ a.type-list__name:hover {
 }
 
 @media (max-width: 480px) {
-    .dash-main { padding: 24px 16px; }
+    .shell-main { padding: 24px 16px; }
 }

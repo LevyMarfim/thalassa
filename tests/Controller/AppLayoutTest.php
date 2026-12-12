@@ -16,15 +16,15 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 /**
  * Spanning the whole window is the layout's default (the main_class block
- * renders dash-main--wide unless a template overrides it), so this walks every
- * dashboard route to prove no page silently falls back to the 960px reading
+ * renders shell-main--wide unless a template overrides it), so this walks every
+ * app route to prove no page silently falls back to the 960px reading
  * cap. Width is only observable in the HTML through that class, which makes it
  * exactly the thing a template can drop without anything looking obviously
  * broken in review.
  */
-final class DashboardLayoutTest extends WebTestCase
+final class AppLayoutTest extends WebTestCase
 {
-    public function testEveryDashboardPageSpansFullWidth(): void
+    public function testEveryPageSpansFullWidth(): void
     {
         $client = static::createClient();
         $user = $this->createUser();
@@ -33,7 +33,7 @@ final class DashboardLayoutTest extends WebTestCase
         [$account, $operationType, $ticker, $transaction] = $this->createFixtures($user);
 
         $routes = [
-            '/' => 'home dashboard',
+            '/' => 'home',
             '/accounts' => 'accounts list',
             \sprintf('/accounts/%d/edit', $account->getId() ?? 0) => 'account edit',
             '/settings' => 'settings hub',
@@ -52,7 +52,7 @@ final class DashboardLayoutTest extends WebTestCase
             self::assertResponseIsSuccessful(\sprintf('%s did not return 200', $label));
             self::assertCount(
                 1,
-                $crawler->filter('main.dash-main.dash-main--wide'),
+                $crawler->filter('main.shell-main.shell-main--wide'),
                 \sprintf('%s is not spanning the full window', $label)
             );
         }
@@ -77,24 +77,24 @@ final class DashboardLayoutTest extends WebTestCase
 
         // Nothing JS-driven toggles the sidebar: the stylesheet does, so a
         // collapsed rail cannot flash or lose its state across navigations.
-        self::assertCount(0, $crawler->filter('.dash[data-controller]'));
-        self::assertCount(0, $crawler->filter('.dash-sidebar button[aria-expanded]'));
+        self::assertCount(0, $crawler->filter('.shell[data-controller]'));
+        self::assertCount(0, $crawler->filter('.shell-sidebar button[aria-expanded]'));
         self::assertStringNotContainsString('thalassa:sidebar', $crawler->filter('head')->html());
 
-        $sidebar = $crawler->filter('aside.dash-sidebar');
+        $sidebar = $crawler->filter('aside.shell-sidebar');
         self::assertCount(1, $sidebar);
-        self::assertCount(1, $sidebar->filter('.dash-brand__name'));
+        self::assertCount(1, $sidebar->filter('.shell-brand__name'));
 
         // The labels are hidden by CSS in the rail state, so they must exist in
         // the markup or hovering would reveal nothing.
         self::assertSame(
             ['Dashboard', 'Accounts', 'Transactions', 'Settings'],
-            $sidebar->filter('.dash-nav__label')->each(static fn (Crawler $label): string => $label->text())
+            $sidebar->filter('.shell-nav__label')->each(static fn (Crawler $label): string => $label->text())
         );
-        self::assertCount(1, $sidebar->filter('.dash-user__logout-label'));
+        self::assertCount(1, $sidebar->filter('.shell-user__logout-label'));
 
         // Logout is a POST form so Turbo's hover prefetch cannot end the session.
-        $logout = $sidebar->filter('form.dash-user__logout-form');
+        $logout = $sidebar->filter('form.shell-user__logout-form');
         self::assertCount(1, $logout);
         self::assertSame('post', strtolower($logout->attr('method') ?? ''));
         self::assertSame('/logout', $logout->attr('action'));
@@ -102,7 +102,7 @@ final class DashboardLayoutTest extends WebTestCase
         self::assertCount(1, $logout->filter('button[type="submit"]'));
         self::assertCount(0, $sidebar->filter('a[href="/logout"]'));
 
-        $links = $sidebar->filter('.dash-nav a');
+        $links = $sidebar->filter('.shell-nav a');
         self::assertCount(4, $links);
         foreach ($links as $link) {
             \assert($link instanceof \DOMElement);

@@ -1,19 +1,19 @@
 {# templates/settings/users.html.twig — registered accounts #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 {% set active_nav = 'settings' %}
 {% set settings_section = 'users' %}
 
 {% block title %}Users · Thalassa{% endblock %}
 
-{% block dashboard_content %}
-        <header class="dash-header">
+{% block content %}
+        <header class="shell-header">
             <h1>Users</h1>
             <p>Accounts registered in this application and their roles.</p>
         </header>
 
         {% include 'settings/_nav.html.twig' %}
 
-        <div class="dash-grid">
+        <div class="shell-grid">
             <section class="card card--wide" aria-labelledby="users-heading">
                 <h2 id="users-heading">All users</h2>
 

@@ -53,7 +53,7 @@ final class TransactionControllerTest extends WebTestCase
         // The create form lives on its own page now; the list only offers a
         // link to it, so the table gets the full card.
         self::assertCount(0, $crawler->filter('form[name="transaction_form"]'));
-        self::assertCount(1, $crawler->filter('.dash-header--split a.btn[href="/transactions/new"]'));
+        self::assertCount(1, $crawler->filter('.shell-header--split a.btn[href="/transactions/new"]'));
         self::assertSelectorTextContains('.tx-table', $transaction->getDescription());
         self::assertSelectorTextContains('.tx-table', '1.234,56');
     }
@@ -204,7 +204,7 @@ final class TransactionControllerTest extends WebTestCase
         self::assertCount(1, $crawler->filter('.tx-filter a[href="/transactions"]'));
         // The notice is part of the header, between the title block and the
         // "Add transaction" button, before the summary cards.
-        $notice = $crawler->filter('.dash-header > .tx-filter');
+        $notice = $crawler->filter('.shell-header > .tx-filter');
         self::assertCount(1, $notice);
         self::assertSame('Add transaction', trim($notice->nextAll()->filter('a.btn')->text()));
     }
@@ -227,7 +227,7 @@ final class TransactionControllerTest extends WebTestCase
         self::assertCount(1, $filterForm);
         // GET keeps a filtered list a shareable URL (and needs no CSRF token).
         self::assertSame('get', strtolower($filterForm->attr('method')));
-        self::assertCount(1, $crawler->filter('.dash-header--split a.btn[href="/transactions/new"]'));
+        self::assertCount(1, $crawler->filter('.shell-header--split a.btn[href="/transactions/new"]'));
 
         // Every criterion the controller understands has a control.
         foreach (['account', 'operation', 'operationType', 'ticker', 'movementFrom', 'movementTo', 'description', 'sort'] as $field) {
@@ -1005,7 +1005,7 @@ final class TransactionControllerTest extends WebTestCase
         self::assertResponseIsSuccessful();
         self::assertCount(
             1,
-            $crawler->filter(sprintf('.dash-header--split a.btn[href="/transactions/new?account=%d"]', $accountA->getId()))
+            $crawler->filter(sprintf('.shell-header--split a.btn[href="/transactions/new?account=%d"]', $accountA->getId()))
         );
 
         $crawler = $client->request('GET', sprintf('/transactions/new?account=%d', $accountA->getId()));
@@ -1097,8 +1097,8 @@ final class TransactionControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         // The block sits inside main's class attribute; a missing leading space
-        // would render "dash-maindash-main--wide" and never match.
-        self::assertCount(1, $crawler->filter('main.dash-main.dash-main--wide'));
+        // would render "shell-mainshell-main--wide" and never match.
+        self::assertCount(1, $crawler->filter('main.shell-main.shell-main--wide'));
     }
 
     public function testEditTransactionSpansFullWidth(): void
@@ -1112,7 +1112,7 @@ final class TransactionControllerTest extends WebTestCase
         $crawler = $client->request('GET', sprintf('/transactions/%d/edit', $transaction->getId()));
 
         self::assertResponseIsSuccessful();
-        self::assertCount(1, $crawler->filter('main.dash-main.dash-main--wide'));
+        self::assertCount(1, $crawler->filter('main.shell-main.shell-main--wide'));
     }
 
     public function testDashboardSpansFullWidth(): void
@@ -1124,7 +1124,7 @@ final class TransactionControllerTest extends WebTestCase
 
         self::assertResponseIsSuccessful();
         // Full window is the layout default now, so the dashboard spans too.
-        self::assertCount(1, $crawler->filter('main.dash-main.dash-main--wide'));
+        self::assertCount(1, $crawler->filter('main.shell-main.shell-main--wide'));
     }
 
     public function testIndexDoesNotShowOtherUsersTransactions(): void

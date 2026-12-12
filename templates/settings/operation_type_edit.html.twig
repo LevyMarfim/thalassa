@@ -1,19 +1,19 @@
 {# templates/settings/operation_type_edit.html.twig #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 {% set active_nav = 'settings' %}
 {% set settings_section = 'operation-types' %}
 
 {% block title %}Edit operation type · Thalassa{% endblock %}
 
-{% block dashboard_content %}
-        <header class="dash-header">
+{% block content %}
+        <header class="shell-header">
             <h1>Edit operation type</h1>
             <p>Rename “{{ operationType.type }}”.</p>
         </header>
 
         {% include 'settings/_nav.html.twig' %}
 
-        <div class="dash-grid">
+        <div class="shell-grid">
             <section class="card" aria-labelledby="edit-heading">
                 <h2 id="edit-heading">Operation type</h2>
 

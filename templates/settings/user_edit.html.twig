@@ -1,5 +1,5 @@
 {# templates/settings/user_edit.html.twig — edit every mutable field of an account #}
-{% extends 'layouts/dashboard.html.twig' %}
+{% extends 'layouts/app.html.twig' %}
 {% set active_nav = 'settings' %}
 {% set settings_section = 'users' %}
 
@@ -10,15 +10,15 @@
     <link rel="stylesheet" href="{{ asset('styles/registration.css') }}">
 {% endblock %}
 
-{% block dashboard_content %}
-        <header class="dash-header">
+{% block content %}
+        <header class="shell-header">
             <h1>Edit user</h1>
             <p>Change the details of {{ user.username }}.</p>
         </header>
 
         {% include 'settings/_nav.html.twig' %}
 
-        <div class="dash-grid">
+        <div class="shell-grid">
             <section class="card" aria-labelledby="edit-heading">
                 <h2 id="edit-heading">User</h2>
 

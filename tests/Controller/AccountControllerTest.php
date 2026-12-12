@@ -165,7 +165,7 @@ final class AccountControllerTest extends WebTestCase
         self::assertSame($account->getColor(), $crawler->filter('input[name="account_form[color]"]')->attr('value'));
         self::assertGreaterThanOrEqual(3, $crawler->filter('.help-text')->count());
         self::assertCount(1, $crawler->filter(sprintf('a[href="/transactions?account=%d"]', $account->getId())));
-        self::assertCount(1, $crawler->filter('.dash-header a[href="/accounts"]'));
+        self::assertCount(1, $crawler->filter('.shell-header a[href="/accounts"]'));
     }
 
     public function testIndexDoesNotShowOtherUsersAccounts(): void
